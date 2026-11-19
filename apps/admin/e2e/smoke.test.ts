@@ -20,6 +20,15 @@ test('static assets are not indexable', async ({ page, request }) => {
 	expect(asset.headers()['x-robots-tag']).toContain('noindex');
 });
 
+// robots.txt is outside /_app/, so only the root _headers catch-all rule
+// can add the header. Crawling stays allowed so crawlers can see noindex.
+test('robots.txt allows crawling and is not indexable', async ({ request }) => {
+	const response = await request.get('/robots.txt');
+	expect(response.status()).toBe(200);
+	expect(await response.text()).toContain('Allow: /');
+	expect(response.headers()['x-robots-tag']).toContain('noindex');
+});
+
 test('unknown paths return 404 and are not indexable', async ({ request }) => {
 	const response = await request.get('/this-path-does-not-exist');
 	expect(response.status()).toBe(404);
