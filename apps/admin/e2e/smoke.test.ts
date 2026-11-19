@@ -7,3 +7,21 @@ test('home page renders the placeholder and is not indexable', async ({ page }) 
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kofra admin');
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 });
+
+test('static assets are not indexable', async ({ page, request }) => {
+	await page.goto('/');
+	const src = await page
+		.locator('link[href*="/_app/immutable/"], script[src*="/_app/immutable/"]')
+		.first()
+		.evaluate((el) => el.getAttribute('href') ?? el.getAttribute('src'));
+	expect(src).toBeTruthy();
+	const asset = await request.get(new URL(src!, page.url()).href);
+	expect(asset.status()).toBe(200);
+	expect(asset.headers()['x-robots-tag']).toContain('noindex');
+});
+
+test('unknown paths return 404 and are not indexable', async ({ request }) => {
+	const response = await request.get('/this-path-does-not-exist');
+	expect(response.status()).toBe(404);
+	expect(response.headers()['x-robots-tag']).toContain('noindex');
+});

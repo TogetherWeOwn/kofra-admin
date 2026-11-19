@@ -3,8 +3,9 @@
 Private. The owner's operations dashboard for Kofra: live operations, alerts, storage, cost, drills and the
 admin audit log. It will run as its own Cloudflare Worker behind Cloudflare Access, owner only.
 
-**Status:** foundations only. `apps/admin` serves an unstyled placeholder page marked `noindex`. Nothing is
-deployed yet.
+**Status:** foundations only. `apps/admin` serves an unstyled placeholder page. Pages, static assets and
+error responses carry `X-Robots-Tag: noindex` (see `src/lib/noindex.ts` for the two framework responses that
+cannot). Nothing is deployed.
 
 ## Layout
 
@@ -36,8 +37,8 @@ Before the first `test:e2e`, install the browser: `pnpm --filter @kofra/admin ex
 
 ## Deployment
 
-Not enabled. The Worker name in `apps/admin/wrangler.jsonc` is a placeholder, and the deploy workflow is
-switched off. Before any deploy: Cloudflare Access on the admin host, the Worker's own Access JWT check,
+Not enabled. The Worker name in `apps/admin/wrangler.jsonc` is a placeholder and there is no deploy
+workflow. Before any deploy: Cloudflare Access on the admin host, the Worker's own Access JWT check,
 and `workers_dev` / `preview_urls` kept off.
 
 ## Contributing and security
