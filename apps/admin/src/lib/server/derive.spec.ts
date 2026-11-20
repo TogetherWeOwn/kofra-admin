@@ -43,6 +43,21 @@ describe('overview figures', () => {
 		expect(v.stages[0]!.lastHour).toBe(0);
 		expect(v.errors.failuresThisHour).toBe(0);
 	});
+	it('keeps the last hour when the service rolled its hour after reading the clock', () => {
+		const k = 600_000;
+		const snap = parseOpsSnapshot({
+			...fx.opsSnapshotTwoObjects,
+			now: k * H + H - 1,
+			counters: {
+				...fx.opsSnapshotTwoObjects.counters,
+				current: { hour: k + 1, posts: 1, verifies: 0, releases: 0, dead: 0, failures: 0 }
+			},
+			hours: [{ hour: k, posts: 7, verifies: 7, releases: 7, dead: 0, failures: 0 }]
+		});
+		const v = opsView(snap, 3);
+		expect(v.hours.at(-1)).toMatchObject({ hour: k, posts: 7 });
+		expect(v.stages[0]!.lastHour).toBe(7);
+	});
 	it('rates the stages against their limits', () => {
 		const base = parseOpsSnapshot(fx.opsSnapshotTwoObjects);
 		const at = (post: number | null, verify: number | null) =>

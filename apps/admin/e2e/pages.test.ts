@@ -117,12 +117,40 @@ test('a failed poll keeps the page and says so', async ({ page }) => {
 		if (r.url().includes('__data.json')) polls++;
 	});
 	await page.clock.runFor(10_500);
-	await expect(page.getByText('Update failed')).toBeVisible();
+	await expect(page.getByRole('banner').getByText('Update failed')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Update failed' })).toHaveCount(1);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
 	expect(polls).toBe(0);
 	await page.unroute('**/api/alive');
 	await page.clock.runFor(10_000);
-	await expect(page.getByText(/Updated \d\d:\d\d/)).toBeVisible();
+	await expect(page.getByText(/Updated\s+\d\d:\d\d/)).toBeVisible();
+});
+
+test('a 403 from the probe is retried, not treated as signed out', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/');
+	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await page.route('**/api/alive', (r) => r.fulfill({ status: 403, body: 'Forbidden' }));
+	await page.clock.runFor(10_500);
+	await expect(page.getByRole('banner').getByText('Access check failed: retrying')).toBeVisible();
+	await page.unroute('**/api/alive');
+	await page.clock.runFor(10_000);
+	await expect(page.getByText(/Updated\s+\d\d:\d\d/)).toBeVisible();
+});
+
+test('a note being typed is not lost to a poll', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/alerts');
+	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	let polls = 0;
+	page.on('request', (r) => {
+		if (r.url().includes('__data.json')) polls++;
+	});
+	const note = page.locator('[data-alert="cron:verify-backlog"]').getByLabel('Note (optional)');
+	await note.fill('half a thought');
+	await page.clock.runFor(25_000);
+	expect(polls).toBe(0);
+	await expect(note).toHaveValue('half a thought');
 });
 
 test('a chart has a table view and can be read with the keyboard', async ({ page }) => {
@@ -146,7 +174,7 @@ test('an active alert can be acknowledged once, with a note', async ({ page }) =
 	await expect(item).toContainText('Acknowledged');
 	await item.getByLabel('Note (optional)').fill('looking at it');
 	await item.getByRole('button', { name: /Acknowledge/ }).click();
-	await expect(page.getByRole('status')).toHaveText(/Acknowledged\.|already acknowledged/);
+	await expect(page.locator('p[role="status"]')).toHaveText(/Acknowledged\.|already acknowledged/);
 	await expect(item).toContainText('By you');
 	await expect(item).toContainText('looking at it');
 	await expect(item.getByRole('button', { name: /Acknowledge/ })).toHaveCount(0);

@@ -40,7 +40,8 @@ export function compact(n: number): string {
 		// Round first, then promote: 999,950 is "1M", not "1000K".
 		return Math.abs(Number(k)) >= 1000 ? `${trim((n / 1e6).toFixed(1))}M` : `${k}K`;
 	}
-	if (a > 0 && a < 10 && a % 1 !== 0) return trim(n.toFixed(a < 1 ? 2 : 1));
+	if (a > 0 && a < 1) return String(+n.toPrecision(2));
+	if (a < 10 && a % 1 !== 0) return trim(n.toFixed(1));
 	return n.toFixed(0);
 }
 

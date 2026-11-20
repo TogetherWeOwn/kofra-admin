@@ -1,5 +1,8 @@
 import type { RequestHandler } from './$types';
 
+// No trailing-slash redirect ahead of the Access check.
+export const trailingSlash = 'ignore';
+
 /**
  * A tiny probe the poll calls before it reloads data. It runs behind the same
  * Access check as every page, so a failed or redirected probe means the

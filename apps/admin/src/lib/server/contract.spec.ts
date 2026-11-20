@@ -35,6 +35,10 @@ describe('ops-snapshot', () => {
 			})
 		).toThrow(ContractError);
 		expect(() => parseOpsSnapshot(null)).toThrow(ContractError);
+		// A stage missing from the answer is a fault, not an empty stage.
+		expect(() =>
+			parseOpsSnapshot({ ...fx.opsSnapshotTwoObjects, oldest_due_ms: { post: 1, verify: null } })
+		).toThrow(ContractError);
 	});
 	it('keeps a finished recount', () => {
 		const s = parseOpsSnapshot({
@@ -77,6 +81,8 @@ describe('usage/buckets', () => {
 		expect(() => parseBucketsPage({ seeded: true, buckets: [], next_after: 5 })).toThrow(
 			ContractError
 		);
+		// Without next_after a list would end early without saying so.
+		expect(() => parseBucketsPage({ seeded: true, buckets: [] })).toThrow(ContractError);
 	});
 });
 

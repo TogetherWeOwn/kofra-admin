@@ -36,13 +36,21 @@ function stageTone(oldestMs: number | null, warnMs: number, critMs: number): Ton
 }
 
 /**
+ * The hour under way: by the snapshot's clock, or the service's current hour
+ * when it rolled between reading the clock and the counters.
+ */
+function clockHour(snap: OpsSnapshot): number {
+	return Math.max(Math.floor(snap.now / HOUR), snap.counters.current.hour);
+}
+
+/**
  * The hour under way by the clock, and what has happened in it so far. The
  * service files its `current` hour only when the next event arrives, so after
  * a quiet spell `current` is an older, finished hour: it is then history and
  * nothing has happened this hour yet.
  */
 export function thisHour(snap: OpsSnapshot): UsageHour {
-	const nowHour = Math.floor(snap.now / HOUR);
+	const nowHour = clockHour(snap);
 	const c = snap.counters.current;
 	return c.hour === nowHour
 		? c
@@ -51,7 +59,7 @@ export function thisHour(snap: OpsSnapshot): UsageHour {
 
 /** The last `count` completed hours, oldest first, zero-filled (an hour without events has no row). */
 export function fillHours(snap: OpsSnapshot, count: number): HourPoint[] {
-	const current = Math.floor(snap.now / HOUR);
+	const current = clockHour(snap);
 	const byHour = new Map(snap.hours.map((h) => [h.hour, h]));
 	// A finished hour the service still holds as its `current` one.
 	const held = snap.counters.current;
@@ -205,7 +213,7 @@ export function statusView(s: ServiceStatus, now: number): StatusView {
 	};
 }
 
-export function alertItems(alerts: AlertView[], actor: string): AlertItem[] {
+export function alertItems(alerts: AlertView[], actor: string, ackKnown = true): AlertItem[] {
 	return alerts
 		.map((a) => ({
 			key: a.key,
@@ -217,7 +225,8 @@ export function alertItems(alerts: AlertView[], actor: string): AlertItem[] {
 			activeSince: a.active_since,
 			lastSeenAt: a.last_seen_at,
 			resolvedAt: a.resolved_at,
-			ack: a.ack ? { byYou: a.ack.acked_by === actor, at: a.ack.acked_at, note: a.ack.note } : null
+			ack: a.ack ? { byYou: a.ack.acked_by === actor, at: a.ack.acked_at, note: a.ack.note } : null,
+			ackKnown
 		}))
 		.sort((x, y) => {
 			// Active first; unacknowledged pages before the rest; newest first.

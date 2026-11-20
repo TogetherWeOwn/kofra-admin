@@ -309,7 +309,9 @@
 								</td>
 								<th scope="row">{a.title}</th>
 								<td class="nowrap">{a.activeSince ? dateTimeUtc(a.activeSince) : '–'}</td>
-								<td class="nowrap">{a.ack ? (a.ack.byYou ? 'Yes, by you' : 'Yes') : 'No'}</td>
+								<td class="nowrap">
+									{a.ack ? (a.ack.byYou ? 'Yes, by you' : 'Yes') : a.ackKnown ? 'No' : 'Unknown'}
+								</td>
 							</tr>
 						{/each}
 					</tbody>

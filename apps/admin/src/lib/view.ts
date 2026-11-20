@@ -99,6 +99,8 @@ export interface AlertItem {
 	resolvedAt: number | null;
 	/** `byYou`: acknowledged by the signed-in user. The email itself stays on the server. */
 	ack: { byYou: boolean; at: number; note: string } | null;
+	/** False when acknowledgements could not be read: `ack: null` then means unknown, not "no". */
+	ackKnown: boolean;
 }
 
 export interface BucketView {

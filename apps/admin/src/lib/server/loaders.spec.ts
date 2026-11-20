@@ -55,3 +55,37 @@ describe('status in live mode', () => {
 		expect(reads.n).toBe(1);
 	});
 });
+
+describe('alerts without their acknowledgements', () => {
+	it('mark the acknowledgement as unknown, not "no"', async () => {
+		forget();
+		const { alertsSection } = await import('./loaders.js');
+		const ctx = {
+			mode: 'live',
+			alerts: {
+				kind: 'live',
+				list: async () => [
+					{
+						key: 'k',
+						source: 'cron',
+						severity: 'page',
+						title: 't',
+						detail: '',
+						active: true,
+						active_since: 1,
+						last_seen_at: 2,
+						resolved_at: null
+					}
+				]
+			},
+			acks: {
+				list: async () => {
+					throw new Error('db down');
+				}
+			}
+		} as unknown as AdminContext;
+		const s = await alertsSection(ctx, 'o@x');
+		expect(s.ok).toBe(false);
+		expect(s.data?.[0]).toMatchObject({ ack: null, ackKnown: false });
+	});
+});

@@ -14,7 +14,6 @@
 	const totalBytes = $derived(b?.buckets.reduce((s, x) => s + x.bytes, 0) ?? 0);
 	const totalObjects = $derived(b?.buckets.reduce((s, x) => s + x.objects, 0) ?? 0);
 	const top = $derived(b?.buckets.slice(0, 10) ?? []);
-	const GIB = 1024 ** 3;
 </script>
 
 <svelte:head><title>Storage · Kofra admin</title></svelte:head>
@@ -64,6 +63,7 @@
 				{percent(st.hot.cap ? st.hot.evictable / st.hot.cap : null)} of {bytes(st.hot.cap)} cap
 			</p>
 		{/if}
+		{#if !data.status.ok}<AsOf section={data.status} source="status" />{/if}
 	</li>
 	<li class="tile">
 		<p class="tile-l">Buckets</p>
@@ -77,11 +77,12 @@
 		<ColumnChart
 			id="bucket-chart"
 			title="Largest buckets"
-			sub="Live bytes per bucket, GiB, largest first (top {top.length})."
+			sub="Live bytes per bucket, largest first (top {top.length})."
 			x={top.map((x) => x.name)}
 			xHeading="Bucket"
-			series={[{ name: 'Stored (GiB)', slot: 's1', values: top.map((x) => x.bytes / GIB) }]}
-			format={(v) => `${v.toFixed(v >= 100 ? 0 : 1)} GiB`}
+			series={[{ name: 'Stored', slot: 's1', values: top.map((x) => x.bytes) }]}
+			format={(v) => bytes(v)}
+			axisFormat={(v) => bytes(v, 0)}
 			summary="Column chart of the largest buckets by stored bytes."
 			valueLabels
 		/>

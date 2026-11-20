@@ -16,6 +16,13 @@ describe('formatting', () => {
 		expect(compact(1500)).toBe('1.5K');
 		expect(compact(999_950)).toBe('1M');
 		expect(compact(0.25)).toBe('0.25');
+		expect([0, 0.0025, 0.005, 0.0075, 0.01].map(compact)).toEqual([
+			'0',
+			'0.0025',
+			'0.005',
+			'0.0075',
+			'0.01'
+		]);
 		expect(usd(1234.5)).toBe('$1,234.50');
 		expect(duration(90_000)).toBe('1 min');
 		expect(duration(7 * 3_600_000 + 21 * 60_000)).toBe('7 h 21 min');

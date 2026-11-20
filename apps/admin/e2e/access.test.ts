@@ -11,6 +11,7 @@ test('without an Access token every page and data route is 403', async ({ reques
 		'/storage/',
 		'/cost/',
 		'/api/alive',
+		'/api/alive/',
 		'/alerts',
 		'/storage',
 		'/cost',

@@ -23,7 +23,10 @@ export const load: LayoutServerLoad = async ({ locals, depends, cookies }) => {
 			environment: status.data?.environment ?? null,
 			maintenance: status.data?.maintenance ?? null,
 			counters: snap.data ? (snap.data.seeded ? 'on' : 'off') : null,
-			warnings: status.data?.warnings.length ?? null
+			warnings: status.data?.warnings.length ?? null,
+			// Flags from an old read are marked, never shown as current.
+			statusStale: !status.ok,
+			statusAsOf: status.asOf
 		},
 		alertSummary: {
 			active: active?.length ?? null,

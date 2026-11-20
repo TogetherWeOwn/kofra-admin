@@ -288,8 +288,9 @@ function parseRecount(v: unknown): UsageRecount | null {
 }
 
 function dueAge(o: Obj, k: string): number | null {
+	if (!(k in o)) throw new ContractError(`oldest_due_ms.${k}`);
 	const v = o[k];
-	if (v === null || v === undefined) return null;
+	if (v === null) return null;
 	if (typeof v !== 'number' || !Number.isFinite(v)) throw new ContractError(`oldest_due_ms.${k}`);
 	return v;
 }
@@ -324,8 +325,9 @@ export function parseOpsSnapshot(v: unknown): OpsSnapshot {
 
 export function parseBucketsPage(v: unknown): BucketsPage {
 	const o = obj(v, 'usage/buckets');
+	if (!('next_after' in o)) throw new ContractError('usage/buckets.next_after');
 	const next = o.next_after;
-	if (next !== null && next !== undefined && typeof next !== 'string') {
+	if (next !== null && typeof next !== 'string') {
 		throw new ContractError('usage/buckets.next_after');
 	}
 	return {

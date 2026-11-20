@@ -4,6 +4,7 @@
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { timeUtc } from '#lib/format.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { IconName } from '#lib/icons.js';
@@ -26,36 +27,63 @@
 	let pollProblem = $state<string | null>(null);
 	let stopped = $state(false);
 
+	let inFlight = false;
+
+	/** True while the owner is typing an acknowledgement note: a reload would lose it. */
+	function typing(): boolean {
+		return [...document.querySelectorAll<HTMLInputElement>('.ack-form input[name="note"]')].some(
+			(i) => i.value !== ''
+		);
+	}
+
 	/**
 	 * One poll: probe first, reload data only when the probe is fine. A failed
 	 * reload of data would make the framework replace the page (an error page,
-	 * or a full reload into an offline or sign-in page); this keeps the last
-	 * figures on screen, each with its own "as of" time, and says why.
+	 * or a full reload into an offline or sign-in page); the probe keeps the
+	 * last figures on screen, each with its own "as of" time, and says why.
+	 * One poll at a time; a poll that finds itself paused or stopped after an
+	 * await changes nothing.
 	 */
 	async function poll() {
+		if (inFlight || typing()) return;
 		if (!navigator.onLine) {
 			pollProblem = 'Offline';
 			return;
 		}
-		let res: Response;
+		inFlight = true;
 		try {
-			res = await fetch(resolve('/api/alive'), { redirect: 'manual', cache: 'no-store' });
-		} catch {
-			pollProblem = 'Update failed';
-			return;
+			let res: Response;
+			try {
+				res = await fetch(resolve('/api/alive'), {
+					redirect: 'manual',
+					cache: 'no-store',
+					signal: AbortSignal.timeout(8000)
+				});
+			} catch {
+				pollProblem = 'Update failed';
+				return;
+			}
+			if (paused || stopped) return;
+			if (res.type === 'opaqueredirect' || res.status === 401) {
+				// The Access session has ended: polling cannot recover without a sign-in.
+				pollProblem = 'Signed out: reload the page';
+				stopped = true;
+				return;
+			}
+			if (res.status === 403) {
+				// The Worker's own check failed (for example its certs fetch): try again next time.
+				pollProblem = 'Access check failed: retrying';
+				return;
+			}
+			if (!res.ok) {
+				pollProblem = 'Update failed';
+				return;
+			}
+			await invalidate('ops:live');
+			pollProblem = null;
+		} finally {
+			inFlight = false;
 		}
-		if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
-			// The Access session has ended: polling cannot recover without a sign-in.
-			pollProblem = 'Signed out: reload the page';
-			stopped = true;
-			return;
-		}
-		if (!res.ok) {
-			pollProblem = 'Update failed';
-			return;
-		}
-		await invalidate('ops:live');
-		pollProblem = null;
 	}
 
 	// Poll while the tab is visible and not paused (WCAG 2.2.2: a way to pause).
@@ -78,8 +106,8 @@
 
 	// The theme shown: the stored choice, else the system's (known only in the browser).
 	let systemDark = $state(false);
-	// Starts from the server's (cookie) value; the switch overrides it.
-	let choice = $derived<'light' | 'dark' | 'system'>(data.theme);
+	// Starts from the server's (cookie) value once; later polls never undo the switch.
+	let choice = $state<'light' | 'dark' | 'system'>(untrack(() => data.theme));
 	$effect(() => {
 		if (!browser) return;
 		const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -179,13 +207,23 @@
 					<dt>Config warnings</dt>
 					<dd>{data.flags.warnings ?? '–'}</dd>
 				</div>
+				{#if data.flags.statusStale}
+					<div class="tone-warning">
+						<dt><Icon name="triangle-alert" /><span class="sr">Warning</span></dt>
+						<dd>
+							{data.flags.statusAsOf
+								? `Flags as of ${timeUtc(data.flags.statusAsOf)}, not current`
+								: 'Flags not available'}
+						</dd>
+					</div>
+				{/if}
 			</dl>
 			<div class="top-r">
 				<span class="live" class:tone-warning={pollProblem !== null}>
 					<Icon name={paused || hidden || stopped ? 'clock' : 'activity'} />
-					{#if paused}Updates paused{:else if pollProblem}{pollProblem}{:else}Updated {timeUtc(
-							data.loadedAt
-						)}{/if}
+					{#if paused}Updates paused{:else if pollProblem}{pollProblem}{:else if page.error}Not
+						updated{:else}Updated
+						{timeUtc(data.loadedAt)}{/if}
 				</span>
 				<button
 					class="icon-btn"
@@ -217,3 +255,5 @@
 	</div>
 </div>
 <div class="sr" aria-live="polite" aria-atomic="true">{announced}</div>
+<!-- Poll trouble is announced once, when it starts or changes (WCAG 4.1.3). -->
+<div class="sr" role="status">{pollProblem ?? ''}</div>

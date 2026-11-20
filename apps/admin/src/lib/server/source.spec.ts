@@ -104,5 +104,9 @@ describe('live source', () => {
 		expect(() =>
 			createLiveSource({ fetcher, adminHost: 'storage', readToken: TOKEN })
 		).not.toThrow();
+		// Names the URL parser rewrites to an address are refused.
+		for (const h of ['2130706433', '127.1', '0x7f000001']) {
+			expect(() => createLiveSource({ fetcher, adminHost: h, readToken: TOKEN }), h).toThrow();
+		}
 	});
 });

@@ -74,7 +74,7 @@ export async function alertsSection(
 		return mapSection(sec, (rows) => alertItems(withAcks(rows, acks), actor));
 	} catch (e) {
 		// Alerts without their acknowledgements are still worth showing.
-		const items = alertItems(withAcks(sec.data, []), actor);
+		const items = alertItems(withAcks(sec.data, []), actor, false);
 		return {
 			ok: false,
 			error: `acknowledgements: ${describe(e)}`,

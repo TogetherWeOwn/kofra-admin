@@ -68,10 +68,12 @@
 						<dd>
 							{a.ack
 								? `${a.ack.byYou ? 'By you' : 'Yes'}, ${dateTimeUtc(a.ack.at)}${a.ack.note ? ` · ${a.ack.note}` : ''}`
-								: 'No'}
+								: a.ackKnown
+									? 'No'
+									: 'Unknown (acknowledgements could not be read)'}
 						</dd>
 					</dl>
-					{#if !a.ack && a.activeSince !== null}
+					{#if !a.ack && a.ackKnown && a.activeSince !== null}
 						<form
 							method="POST"
 							action="?/ack"

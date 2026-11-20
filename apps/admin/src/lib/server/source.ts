@@ -42,6 +42,15 @@ export interface LiveSourceOptions {
 
 // The service compares its ADMIN_HOST with the request's host name; one label is allowed.
 const HOST_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+/** Rejects names the URL parser rewrites (e.g. `2130706433` or `127.1` become 127.0.0.1). */
+function sameHost(h: string): boolean {
+	try {
+		return new URL(`https://${h}/`).hostname === h;
+	} catch {
+		return false;
+	}
+}
+
 /** Largest response body read from the service. */
 const MAX_BODY = 512 * 1024;
 
@@ -81,7 +90,7 @@ async function readCapped(route: string, res: Response): Promise<string> {
 }
 
 export function createLiveSource(opts: LiveSourceOptions): OpsSource {
-	if (opts.adminHost.length > 253 || !HOST_RE.test(opts.adminHost)) {
+	if (opts.adminHost.length > 253 || !HOST_RE.test(opts.adminHost) || !sameHost(opts.adminHost)) {
 		throw new Error('live source: admin host is not a host name');
 	}
 	if (!opts.readToken) throw new Error('live source: no read token');
