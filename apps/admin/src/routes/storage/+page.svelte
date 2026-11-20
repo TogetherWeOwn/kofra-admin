@@ -91,9 +91,7 @@
 			sub="Live data per bucket in {unit.name}, largest first (top {top.length})."
 			x={top.map((x) => x.name)}
 			xHeading="Bucket"
-			series={[
-				{ name: `Stored (${unit.name})`, slot: 's1', values: top.map((x) => x.bytes / unit.size) }
-			]}
+			series={[{ name: 'Stored', slot: 's1', values: top.map((x) => x.bytes / unit.size) }]}
 			// Exact per bucket (a small bucket never reads as 0); the axis uses the chart's unit.
 			format={(v) => bytes(v * unit.size)}
 			axisFormat={(v) => `${+v.toPrecision(3)} ${unit.name}`}

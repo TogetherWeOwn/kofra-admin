@@ -4,7 +4,7 @@
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { timeUtc } from '#lib/format.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { IconName } from '#lib/icons.js';
@@ -28,6 +28,11 @@
 	let stopped = $state(false);
 
 	let inFlight = $state(false);
+	/** Set once the browser has taken over: polling can only run after this. */
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
 
 	/**
 	 * True while the owner is typing an acknowledgement note (focus in a note
@@ -225,7 +230,7 @@
 				<span
 					class="live"
 					class:tone-warning={pollProblem !== null}
-					data-poll={inFlight ? 'busy' : 'idle'}
+					data-poll={!hydrated ? 'off' : inFlight ? 'busy' : 'idle'}
 				>
 					<Icon name={paused || hidden || stopped ? 'clock' : 'activity'} />
 					{#if paused}Updates paused{:else if pollProblem}{pollProblem}{:else if page.error}Not

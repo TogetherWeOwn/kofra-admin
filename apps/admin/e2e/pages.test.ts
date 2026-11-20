@@ -18,6 +18,11 @@ function watch(page: Page) {
 	return problems;
 }
 
+/** Waits until the app has hydrated (the server render says data-poll="off"). */
+async function hydrated(page: Page) {
+	await expect(page.locator('[data-poll]')).not.toHaveAttribute('data-poll', 'off');
+}
+
 /** Advances the fake clock, then waits until the poll it started (if any) has finished rendering. */
 async function tick(page: Page, ms: number) {
 	await page.clock.runFor(ms);
@@ -34,7 +39,7 @@ for (const scheme of ['light', 'dark'] as const) {
 			await page.goto(p.path);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText(p.h1);
 			// Wait for hydration so the client side is checked too.
-			await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+			await hydrated(page);
 			const result = await new AxeBuilder({ page })
 				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
 				.analyze();
@@ -81,7 +86,7 @@ test('overview shows pipeline, providers, queues and alerts', async ({ page }) =
 test('polls every 10 seconds, and not while paused or hidden', async ({ page }) => {
 	await page.clock.install();
 	await page.goto('/');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	let polls = 0;
 	page.on('request', (r) => {
 		if (r.url().includes('__data.json')) polls++;
@@ -116,7 +121,7 @@ test('polls every 10 seconds, and not while paused or hidden', async ({ page }) 
 test('a failed poll keeps the page and says so', async ({ page }) => {
 	await page.clock.install();
 	await page.goto('/');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	await page.route('**/api/alive', (r) => r.abort('internetdisconnected'));
 	let polls = 0;
 	page.on('request', (r) => {
@@ -135,7 +140,7 @@ test('a failed poll keeps the page and says so', async ({ page }) => {
 test('a 403 from the probe is retried, not treated as signed out', async ({ page }) => {
 	await page.clock.install();
 	await page.goto('/');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	await page.route('**/api/alive', (r) => r.fulfill({ status: 403, body: 'Forbidden' }));
 	await page.clock.runFor(10_500);
 	await expect(page.getByRole('banner').getByText('Access check failed: retrying')).toBeVisible();
@@ -147,7 +152,7 @@ test('a 403 from the probe is retried, not treated as signed out', async ({ page
 test('a note being typed is not lost to a poll', async ({ page }) => {
 	await page.clock.install();
 	await page.goto('/alerts');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	let polls = 0;
 	page.on('request', (r) => {
 		if (r.url().includes('__data.json')) polls++;
@@ -167,7 +172,7 @@ test('a note being typed is not lost to a poll', async ({ page }) => {
 
 test('a chart has a table view and can be read with the keyboard', async ({ page }) => {
 	await page.goto('/cost');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	const fig = page.locator('figure').filter({ hasText: 'Cost per day' });
 	await expect(fig.getByRole('table')).toBeHidden();
 	await fig.getByRole('button', { name: 'Show table' }).click();
@@ -181,7 +186,7 @@ test('a chart has a table view and can be read with the keyboard', async ({ page
 
 test('an active alert can be acknowledged once, with a note', async ({ page }) => {
 	await page.goto('/alerts');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	const item = page.locator('[data-alert="cron:dead-rows"]');
 	await expect(item).toContainText('Acknowledged');
 	await item.getByLabel('Note (optional)').fill('looking at it');
@@ -206,7 +211,7 @@ test('an acknowledgement for a run that is not active is refused', async ({ page
 test('the theme switch persists across a reload, rendered by the server', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await page.reload();
@@ -217,7 +222,7 @@ test('the theme switch persists across a reload, rendered by the server', async 
 test('on a dark system the switch offers the light theme', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/');
-	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await hydrated(page);
 	await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
 });
 
