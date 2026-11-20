@@ -18,6 +18,12 @@ function watch(page: Page) {
 	return problems;
 }
 
+/** Advances the fake clock, then waits until the poll it started (if any) has finished rendering. */
+async function tick(page: Page, ms: number) {
+	await page.clock.runFor(ms);
+	await expect(page.locator('[data-poll]')).toHaveAttribute('data-poll', 'idle');
+}
+
 for (const scheme of ['light', 'dark'] as const) {
 	for (const p of PAGES) {
 		test(`${p.path} (${scheme}): no serious accessibility findings, no CSP violations`, async ({
@@ -80,30 +86,30 @@ test('polls every 10 seconds, and not while paused or hidden', async ({ page }) 
 	page.on('request', (r) => {
 		if (r.url().includes('__data.json')) polls++;
 	});
-	await page.clock.runFor(9_500);
+	await tick(page, 9_500);
 	expect(polls).toBe(0);
-	await page.clock.runFor(1_000);
-	await expect.poll(() => polls).toBe(1);
-	await page.clock.runFor(10_000);
-	await expect.poll(() => polls).toBe(2);
+	await tick(page, 1_000);
+	expect(polls).toBe(1);
+	await tick(page, 10_000);
+	expect(polls).toBe(2);
 
 	const pause = page.getByRole('button', { name: 'Pause updates' });
 	await pause.click();
 	await expect(pause).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByText('Updates paused')).toBeVisible();
-	await page.clock.runFor(35_000);
+	await tick(page, 35_000);
 	expect(polls).toBe(2);
 	await pause.click();
 	await expect(pause).toHaveAttribute('aria-pressed', 'false');
-	await page.clock.runFor(10_500);
-	await expect.poll(() => polls).toBe(3);
+	await tick(page, 10_500);
+	expect(polls).toBe(3);
 
 	// A hidden tab does not poll.
 	await page.evaluate(() => {
 		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
 		document.dispatchEvent(new Event('visibilitychange'));
 	});
-	await page.clock.runFor(30_000);
+	await tick(page, 30_000);
 	expect(polls).toBe(3);
 });
 
@@ -153,8 +159,9 @@ test('a note being typed is not lost to a poll', async ({ page }) => {
 	await expect(note).toHaveValue('half a thought');
 	// Focus elsewhere: updates resume, and the draft stays in its field.
 	await page.getByRole('heading', { level: 1 }).click();
-	await page.clock.runFor(10_500);
-	await expect.poll(() => polls).toBeGreaterThan(0);
+	await tick(page, 10_500);
+	// The refresh has rendered (poll idle again) and the draft is still there.
+	expect(polls).toBeGreaterThan(0);
 	await expect(note).toHaveValue('half a thought');
 });
 

@@ -27,7 +27,7 @@
 	let pollProblem = $state<string | null>(null);
 	let stopped = $state(false);
 
-	let inFlight = false;
+	let inFlight = $state(false);
 
 	/**
 	 * True while the owner is typing an acknowledgement note (focus in a note
@@ -222,7 +222,11 @@
 				{/if}
 			</dl>
 			<div class="top-r">
-				<span class="live" class:tone-warning={pollProblem !== null}>
+				<span
+					class="live"
+					class:tone-warning={pollProblem !== null}
+					data-poll={inFlight ? 'busy' : 'idle'}
+				>
 					<Icon name={paused || hidden || stopped ? 'clock' : 'activity'} />
 					{#if paused}Updates paused{:else if pollProblem}{pollProblem}{:else if page.error}Not
 						updated{:else}Updated

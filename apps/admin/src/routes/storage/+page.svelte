@@ -94,7 +94,8 @@
 			series={[
 				{ name: `Stored (${unit.name})`, slot: 's1', values: top.map((x) => x.bytes / unit.size) }
 			]}
-			format={(v) => `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${unit.name}`}
+			// Exact per bucket (a small bucket never reads as 0); the axis uses the chart's unit.
+			format={(v) => bytes(v * unit.size)}
 			axisFormat={(v) => `${+v.toPrecision(3)} ${unit.name}`}
 			summary="Column chart of the largest buckets by stored bytes."
 			valueLabels
