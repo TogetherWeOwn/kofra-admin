@@ -84,7 +84,10 @@ test('overview shows pipeline, providers, queues and alerts', async ({ page }) =
 });
 
 test('polls every 10 seconds, and not while paused or hidden', async ({ page }) => {
-	await page.clock.install();
+	// A frozen clock: the interval starts at a fixed instant, and only runFor moves time.
+	const start = Date.UTC(2026, 10, 20, 12, 0, 0);
+	await page.clock.install({ time: start });
+	await page.clock.pauseAt(start + 1_000);
 	await page.goto('/');
 	await hydrated(page);
 	let polls = 0;
