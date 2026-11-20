@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { CSP_DIRECTIVES } from './src/lib/csp';
 
 export default defineConfig({
 	plugins: [
@@ -10,7 +11,14 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			csp: {
+				mode: 'hash',
+				// The directive values are fixed strings; the cast drops `readonly`.
+				directives: CSP_DIRECTIVES as unknown as Record<string, string[]>
+			},
+			// Never inline the stylesheet: `style-src 'self'` only.
+			inlineStyleThreshold: 0
 		})
 	],
 	test: {

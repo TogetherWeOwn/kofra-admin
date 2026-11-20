@@ -1,10 +1,17 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	// Placeholder name. Not deployed: there is no deploy workflow until the
-	// owner approves one; production values will come from the CI environment.
+	// Repository config: what the build and the local runtime use. It holds no
+	// account-specific value. A deploy patches the build's generated config with
+	// the host, the Access settings and the bindings, kept outside this repo.
 	"name": "kofra-admin",
 	"compatibility_date": "2026-11-19",
-	// No public workers.dev or preview URL until launch.
+	// Never a public workers.dev or preview URL: the Access-protected host is the only way in.
 	"workers_dev": false,
-	"preview_urls": false
+	"preview_urls": false,
+	"vars": {
+		// `mock`: generated sample data in the shapes of the service's admin read
+		// endpoints. `live`: those endpoints, through the STORAGE service binding
+		// with the ADMIN_READ_TOKEN secret (see README, "Data sources").
+		"DATA_SOURCE": "mock"
+	}
 }
