@@ -72,25 +72,57 @@ test('overview shows pipeline, providers, queues and alerts', async ({ page }) =
 	await expect(page.locator('[data-stage="verify"] .badge')).toHaveText(/\w+/);
 });
 
-test('polls every 10 seconds and can be paused', async ({ page }) => {
+test('polls every 10 seconds, and not while paused or hidden', async ({ page }) => {
 	await page.clock.install();
 	await page.goto('/');
 	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
-	const poll = page.waitForRequest((r) => r.url().includes('__data.json'));
-	await page.clock.runFor(10_500);
-	await poll;
-	await page.getByRole('button', { name: 'Pause updates' }).click();
-	await expect(page.getByText('Updates paused')).toBeVisible();
-	let polled = false;
+	let polls = 0;
 	page.on('request', (r) => {
-		if (r.url().includes('__data.json')) polled = true;
+		if (r.url().includes('__data.json')) polls++;
 	});
+	await page.clock.runFor(9_500);
+	expect(polls).toBe(0);
+	await page.clock.runFor(1_000);
+	await expect.poll(() => polls).toBe(1);
+	await page.clock.runFor(10_000);
+	await expect.poll(() => polls).toBe(2);
+
+	const pause = page.getByRole('button', { name: 'Pause updates' });
+	await pause.click();
+	await expect(pause).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByText('Updates paused')).toBeVisible();
 	await page.clock.runFor(35_000);
-	expect(polled).toBe(false);
-	await page.getByRole('button', { name: 'Resume updates' }).click();
-	const again = page.waitForRequest((r) => r.url().includes('__data.json'));
+	expect(polls).toBe(2);
+	await pause.click();
+	await expect(pause).toHaveAttribute('aria-pressed', 'false');
 	await page.clock.runFor(10_500);
-	await again;
+	await expect.poll(() => polls).toBe(3);
+
+	// A hidden tab does not poll.
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	await page.clock.runFor(30_000);
+	expect(polls).toBe(3);
+});
+
+test('a failed poll keeps the page and says so', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/');
+	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await page.route('**/api/alive', (r) => r.abort('internetdisconnected'));
+	let polls = 0;
+	page.on('request', (r) => {
+		if (r.url().includes('__data.json')) polls++;
+	});
+	await page.clock.runFor(10_500);
+	await expect(page.getByText('Update failed')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+	expect(polls).toBe(0);
+	await page.unroute('**/api/alive');
+	await page.clock.runFor(10_000);
+	await expect(page.getByText(/Updated \d\d:\d\d/)).toBeVisible();
 });
 
 test('a chart has a table view and can be read with the keyboard', async ({ page }) => {
@@ -115,7 +147,7 @@ test('an active alert can be acknowledged once, with a note', async ({ page }) =
 	await item.getByLabel('Note (optional)').fill('looking at it');
 	await item.getByRole('button', { name: /Acknowledge/ }).click();
 	await expect(page.getByRole('status')).toHaveText(/Acknowledged\.|already acknowledged/);
-	await expect(item).toContainText('local-dev');
+	await expect(item).toContainText('By you');
 	await expect(item).toContainText('looking at it');
 	await expect(item.getByRole('button', { name: /Acknowledge/ })).toHaveCount(0);
 });
@@ -135,18 +167,33 @@ test('the theme switch persists across a reload, rendered by the server', async 
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/');
 	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
-	await page.getByRole('button', { name: 'Theme' }).click();
+	await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
 });
 
-test('on a narrow screen the navigation opens from the menu button', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
+test('on a dark system the switch offers the light theme', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/');
 	await page.waitForFunction(() => document.querySelector('[aria-live="polite"]') !== null);
+	await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+});
+
+test('on a narrow screen the navigation is a bar above the page, nothing covers the controls', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	await page.goto('/');
 	const nav = page.getByRole('navigation', { name: 'Pages' });
-	await expect(nav).toBeHidden();
-	await page.getByRole('button', { name: 'Navigation' }).click();
 	await expect(nav).toBeVisible();
+	const navBox = (await nav.boundingBox())!;
+	const pauseBox = (await page.getByRole('button', { name: 'Pause updates' }).boundingBox())!;
+	expect(pauseBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
+	// No sideways scrolling at 320 px (WCAG 1.4.10).
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - window.innerWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
 });

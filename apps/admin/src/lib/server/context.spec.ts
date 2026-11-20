@@ -63,5 +63,21 @@ describe('data source selection', () => {
 		expect(ctx.mode).toBe('live');
 		await expect(ctx.source.opsSnapshot(1)).rejects.toMatchObject({ code: 'not-configured' });
 		await expect(ctx.alerts.list(0, 0)).rejects.toMatchObject({ code: 'not-configured' });
+		// Without its operator database an acknowledgement fails; it is never kept in memory only.
+		await expect(
+			ctx.acks.ack(
+				{ alert_key: 'k', run_since: 1, acked_at: 1, acked_by: 'o', note: '' },
+				{ requestId: 'r', actorSub: '' }
+			)
+		).rejects.toThrow();
+	});
+	it('in sample mode keeps acknowledgements in memory', async () => {
+		const ctx = contextFor({ DATA_SOURCE: 'mock' });
+		expect(
+			await ctx.acks.ack(
+				{ alert_key: 'k', run_since: 1, acked_at: 1, acked_by: 'o', note: '' },
+				{ requestId: 'r', actorSub: '' }
+			)
+		).toBe(true);
 	});
 });

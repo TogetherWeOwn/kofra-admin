@@ -3,7 +3,7 @@
 	// data end, square base, 2 px surface gap between stacked segments, legend
 	// for >= 2 series, per-column hover/keyboard tooltip, table view).
 	import { compact } from '#lib/format.js';
-	import { columnPath, labelEvery, nearestIndex, niceScale } from '#lib/chart.js';
+	import { columnPath, labelEvery, nearestIndex, niceScale, truncate } from '#lib/chart.js';
 	import Icon from './Icon.svelte';
 
 	interface Series {
@@ -20,6 +20,8 @@
 		series,
 		summary,
 		xHeading,
+		xFull = undefined,
+		integer = false,
 		format = (v: number) => compact(v),
 		axisFormat = (v: number) => compact(v),
 		totalLabel = 'Total',
@@ -33,6 +35,10 @@
 		series: Series[];
 		summary: string;
 		xHeading: string;
+		/** Full labels for the tooltip and table (e.g. with the day), when `x` is short. */
+		xFull?: string[];
+		/** Whole-number axis ticks (counts). */
+		integer?: boolean;
 		format?: (v: number) => string;
 		axisFormat?: (v: number) => string;
 		totalLabel?: string;
@@ -51,7 +57,8 @@
 	const totals = $derived(
 		x.map((_, i) => series.reduce((s, ser) => s + Math.max(0, ser.values[i] ?? 0), 0))
 	);
-	const scale = $derived(niceScale(Math.max(0, ...totals)));
+	const full = $derived(xFull ?? x);
+	const scale = $derived(niceScale(Math.max(0, ...totals), 4, integer));
 	const band = $derived(n > 0 ? (x1 - x0) / n : 0);
 	const barW = $derived(Math.max(2, Math.min(24, band * 0.6)));
 	const cx = (i: number) => x0 + band * (i + 0.5);
@@ -81,6 +88,7 @@
 
 	let active = $state<number | null>(null);
 	let tableOpen = $state(false);
+	let spoken = $state('');
 
 	function onMove(e: PointerEvent) {
 		const svg = (e.currentTarget as SVGElement).ownerSVGElement;
@@ -95,6 +103,9 @@
 			const step = e.key === 'ArrowRight' ? 1 : -1;
 			active =
 				active === null ? (step > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, active + step));
+			// Read out only what the user asked for; polls never speak.
+			const i = active;
+			spoken = `${full[i] ?? ''}: ${series.map((s) => `${s.name} ${format(s.values[i] ?? 0)}`).join(', ')}`;
 		} else if (e.key === 'Escape') active = null;
 	}
 
@@ -107,7 +118,7 @@
 			value: format(s.values[i] ?? 0)
 		}));
 		if (series.length > 1) rows.push({ slot: '', name: totalLabel, value: format(totals[i] ?? 0) });
-		const title = x[i] ?? '';
+		const title = full[i] ?? '';
 		const chars = Math.max(title.length, ...rows.map((r) => r.value.length + r.name.length + 2));
 		const w = 28 + chars * 7;
 		const hh = 22 + rows.length * 18;
@@ -151,7 +162,7 @@
 		<svg
 			viewBox="0 0 {width} {height}"
 			role="img"
-			aria-label="{summary} Use the left and right arrow keys to read values."
+			aria-label="{summary} The values are in the table view; the left and right arrow keys read them out."
 			tabindex="0"
 			onkeydown={onKey}
 			onblur={() => (active = null)}
@@ -187,7 +198,9 @@
 					</text>
 				{/if}
 				{#if i % every === 0}
-					<text x={cx(i)} y={height - 6} text-anchor="middle">{label}</text>
+					<text x={cx(i)} y={height - 6} text-anchor="middle">
+						{truncate(label, Math.floor((band * every) / 7.5))}<title>{full[i]}</title>
+					</text>
 				{/if}
 			{/each}
 			<line class="baseline" x1={x0} x2={x1} y1={y0} y2={y0} />
@@ -224,6 +237,7 @@
 			{/if}
 		</svg>
 	</div>
+	<p class="sr" aria-live="polite">{spoken}</p>
 	<div class="chart-table" id="{id}-table" hidden={!tableOpen}>
 		<table>
 			<caption class="sr">{title}</caption>
@@ -235,7 +249,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each x as label, i (i)}
+				{#each full as label, i (i)}
 					<tr>
 						<th scope="row">{label}</th>
 						{#each series as s (s.name)}<td class="num">{format(s.values[i] ?? 0)}</td>{/each}

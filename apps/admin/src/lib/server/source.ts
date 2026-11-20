@@ -40,12 +40,50 @@ export interface LiveSourceOptions {
 	timeoutMs?: number;
 }
 
-const HOST_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+// The service compares its ADMIN_HOST with the request's host name; one label is allowed.
+const HOST_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 /** Largest response body read from the service. */
 const MAX_BODY = 512 * 1024;
 
+/** Reads a body up to MAX_BODY bytes, counting as it reads; a timeout mid-body is a fault, not a crash. */
+async function readCapped(route: string, res: Response): Promise<string> {
+	const declared = Number(res.headers.get('content-length') ?? '0');
+	if (declared > MAX_BODY) {
+		await res.body?.cancel().catch(() => {});
+		throw new UpstreamError(route, res.status, 'too-large');
+	}
+	if (!res.body) return '';
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			size += value.byteLength;
+			if (size > MAX_BODY) {
+				await reader.cancel().catch(() => {});
+				throw new UpstreamError(route, res.status, 'too-large');
+			}
+			chunks.push(value);
+		}
+	} catch (e) {
+		if (e instanceof UpstreamError) throw e;
+		throw new UpstreamError(route, res.status, 'body-failed');
+	}
+	const all = new Uint8Array(size);
+	let at = 0;
+	for (const c of chunks) {
+		all.set(c, at);
+		at += c.byteLength;
+	}
+	return new TextDecoder().decode(all);
+}
+
 export function createLiveSource(opts: LiveSourceOptions): OpsSource {
-	if (!HOST_RE.test(opts.adminHost)) throw new Error('live source: admin host is not a host name');
+	if (opts.adminHost.length > 253 || !HOST_RE.test(opts.adminHost)) {
+		throw new Error('live source: admin host is not a host name');
+	}
 	if (!opts.readToken) throw new Error('live source: no read token');
 	const timeoutMs = opts.timeoutMs ?? 5000;
 
@@ -63,13 +101,7 @@ export function createLiveSource(opts: LiveSourceOptions): OpsSource {
 		} catch {
 			throw new UpstreamError(route, null, 'unreachable');
 		}
-		const declared = Number(res.headers.get('content-length') ?? '0');
-		if (declared > MAX_BODY) {
-			await res.body?.cancel();
-			throw new UpstreamError(route, res.status, 'too-large');
-		}
-		const text = await res.text();
-		if (text.length > MAX_BODY) throw new UpstreamError(route, res.status, 'too-large');
+		const text = await readCapped(route, res);
 		let body: unknown = null;
 		try {
 			body = JSON.parse(text);
@@ -80,10 +112,10 @@ export function createLiveSource(opts: LiveSourceOptions): OpsSource {
 	}
 
 	function fail(route: string, status: number, body: unknown): never {
+		const raw = body && typeof body === 'object' ? (body as { error?: unknown }).error : undefined;
+		// Only a plain error code is kept (the service's are like `NoCostReport`).
 		const code =
-			body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
-				? (body as { error: string }).error.slice(0, 64)
-				: 'error';
+			typeof raw === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(raw) ? raw : 'error';
 		throw new UpstreamError(route, status, code);
 	}
 

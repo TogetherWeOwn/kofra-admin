@@ -13,6 +13,10 @@ export const SECURITY_HEADERS: Record<string, string> = {
 	'cache-control': 'no-store'
 };
 
+/** For responses SvelteKit gives no CSP (403s, data and action responses, the fallback error page). */
+export const DEFAULT_CSP =
+	"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
 export type Theme = 'light' | 'dark' | 'system';
 
 export function themeFrom(cookie: string | undefined): Theme {

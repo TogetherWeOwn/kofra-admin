@@ -58,17 +58,20 @@ export async function statusSection(
 	return mapSection(sec, (st) => statusView(st, now));
 }
 
-export async function alertsSection(ctx: AdminContext): Promise<Section<AlertItem[]>> {
+export async function alertsSection(
+	ctx: AdminContext,
+	actor: string
+): Promise<Section<AlertItem[]>> {
 	const sec = await cached(`${ctx.mode}:alerts`, TTL.alerts, () =>
 		ctx.alerts.list(Date.now(), RESOLVED_WINDOW_MS)
 	);
 	if (sec.data === null) return { ...sec, data: null } as Section<AlertItem[]>;
 	try {
 		const acks = await ctx.acks.list(sec.data.map((a) => a.key));
-		return mapSection(sec, (rows) => alertItems(withAcks(rows, acks)));
+		return mapSection(sec, (rows) => alertItems(withAcks(rows, acks), actor));
 	} catch (e) {
 		// Alerts without their acknowledgements are still worth showing.
-		const items = alertItems(withAcks(sec.data, []));
+		const items = alertItems(withAcks(sec.data, []), actor);
 		return {
 			ok: false,
 			error: `acknowledgements: ${describe(e)}`,

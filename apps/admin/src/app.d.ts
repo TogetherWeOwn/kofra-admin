@@ -6,6 +6,8 @@ declare global {
 		interface Locals {
 			/** The verified Access email, or `local-dev` in the local runtime. */
 			actor: string;
+			/** The Access subject (stable user id). */
+			actorSub: string;
 			requestId: string;
 			ctx: AdminContext;
 		}

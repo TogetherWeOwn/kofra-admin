@@ -12,8 +12,16 @@ export function bytes(n: number | null | undefined, digits = 2): string {
 		v /= 1024;
 		i++;
 	}
-	const d = i === 0 ? 0 : v >= 100 ? 0 : v >= 10 ? Math.min(1, digits) : digits;
-	return `${sign}${v.toFixed(d)} ${BYTE_UNITS[i]}`;
+	const places = (x: number) =>
+		i === 0 ? 0 : x >= 100 ? 0 : x >= 10 ? Math.min(1, digits) : digits;
+	// Round first, then promote: 1,048,575 B is "1.00 MiB", not "1024 KiB".
+	let text = v.toFixed(places(v));
+	if (Number(text) >= 1024 && i < BYTE_UNITS.length - 1) {
+		v /= 1024;
+		i++;
+		text = v.toFixed(places(v));
+	}
+	return `${sign}${text} ${BYTE_UNITS[i]}`;
 }
 
 const intFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
@@ -27,8 +35,13 @@ export function int(n: number | null | undefined): string {
 export function compact(n: number): string {
 	const a = Math.abs(n);
 	if (a >= 1e6) return `${trim((n / 1e6).toFixed(a >= 1e7 ? 0 : 1))}M`;
-	if (a >= 1e3) return `${trim((n / 1e3).toFixed(a >= 1e4 ? 0 : 1))}K`;
-	return trim(n.toFixed(a < 10 && a % 1 !== 0 ? 1 : 0));
+	if (a >= 1e3) {
+		const k = trim((n / 1e3).toFixed(a >= 1e4 ? 0 : 1));
+		// Round first, then promote: 999,950 is "1M", not "1000K".
+		return Math.abs(Number(k)) >= 1000 ? `${trim((n / 1e6).toFixed(1))}M` : `${k}K`;
+	}
+	if (a > 0 && a < 10 && a % 1 !== 0) return trim(n.toFixed(a < 1 ? 2 : 1));
+	return n.toFixed(0);
 }
 
 function trim(s: string): string {

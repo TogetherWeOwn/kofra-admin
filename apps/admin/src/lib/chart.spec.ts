@@ -5,7 +5,8 @@ import {
 	labelEvery,
 	linePath,
 	nearestIndex,
-	niceScale
+	niceScale,
+	truncate
 } from './chart.js';
 
 describe('chart geometry', () => {
@@ -14,6 +15,9 @@ describe('chart geometry', () => {
 		expect(niceScale(9.4).max).toBe(10);
 		expect(niceScale(0)).toEqual({ max: 1, ticks: [0, 1] });
 		expect(niceScale(Number.NaN).max).toBe(1);
+		// Counts: whole-number ticks only.
+		expect(niceScale(1, 4, true).ticks).toEqual([0, 1]);
+		expect(niceScale(3, 4, true).ticks).toEqual([0, 1, 2, 3]);
 	});
 	it('thins x labels so they do not collide', () => {
 		expect(labelEvery(48, 960, 52)).toBe(3);
@@ -27,6 +31,10 @@ describe('chart geometry', () => {
 		expect(columnPath(0, 10, 10, 20)).toMatch(/^M0\.0,30\.0V14\.0Q/);
 		expect(nearestIndex(55, 0, 100, 11)).toBe(6);
 		expect(nearestIndex(-5, 0, 100, 11)).toBe(0);
+	});
+	it('shortens long labels with an ellipsis', () => {
+		expect(truncate('drive-archive', 6)).toBe('drive…');
+		expect(truncate('photos', 6)).toBe('photos');
 	});
 	it('drops end labels that would collide', () => {
 		expect(endLabelsFit([10, 40, 80])).toBe(true);

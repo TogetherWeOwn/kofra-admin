@@ -32,15 +32,20 @@ describe('acknowledgements in the operator database', () => {
 			acked_by: 'owner@example.com',
 			note: 'looking'
 		};
-		expect(await store.ack(a, 'req-1')).toBe(true);
-		expect(await store.ack({ ...a, note: 'again' }, 'req-2')).toBe(false);
+		expect(await store.ack(a, { requestId: 'req-1', actorSub: 'sub-1' })).toBe(true);
+		expect(
+			await store.ack({ ...a, note: 'again' }, { requestId: 'req-2', actorSub: 'sub-1' })
+		).toBe(false);
 		expect(await store.list(['cron:verify-backlog', 'other'])).toEqual([a]);
 		const audit = db.raw
-			.prepare('SELECT actor, action, target, result, request_id FROM admin_audit ORDER BY id')
+			.prepare(
+				'SELECT actor, actor_sub, action, target, result, request_id FROM admin_audit ORDER BY id'
+			)
 			.all();
 		expect(audit).toEqual([
 			{
 				actor: 'owner@example.com',
+				actor_sub: 'sub-1',
 				action: 'alert.ack',
 				target: 'cron:verify-backlog@1000',
 				result: 'ok',
@@ -48,6 +53,7 @@ describe('acknowledgements in the operator database', () => {
 			},
 			{
 				actor: 'owner@example.com',
+				actor_sub: 'sub-1',
 				action: 'alert.ack',
 				target: 'cron:verify-backlog@1000',
 				result: 'exists',
@@ -70,9 +76,30 @@ describe('acknowledgements in the operator database', () => {
 	it('has an in-memory twin for local runs', async () => {
 		const store = createMemoryAckStore();
 		const a = { alert_key: 'k', run_since: 1, acked_at: 2, acked_by: 'o', note: '' };
-		expect(await store.ack(a, 'r')).toBe(true);
-		expect(await store.ack(a, 'r')).toBe(false);
+		expect(await store.ack(a, { requestId: 'r', actorSub: '' })).toBe(true);
+		expect(await store.ack(a, { requestId: 'r', actorSub: '' })).toBe(false);
 		expect(await store.list(['k'])).toEqual([a]);
+	});
+});
+
+describe('acknowledgement lookups', () => {
+	it('stay under the 100-parameter limit per statement', async () => {
+		const db = sqliteD1();
+		const seen: number[] = [];
+		const store = createD1AckStore({
+			prepare: (sql) => {
+				seen.push((sql.match(/\?\d+/g) ?? []).length);
+				return db.prepare(sql);
+			},
+			batch: (st) => db.batch(st)
+		});
+		const keys = Array.from({ length: 150 }, (_, i) => `k${i}`);
+		await store.ack(
+			{ alert_key: 'k120', run_since: 1, acked_at: 2, acked_by: 'o', note: '' },
+			{ requestId: 'r', actorSub: '' }
+		);
+		expect((await store.list(keys)).map((a) => a.alert_key)).toEqual(['k120']);
+		expect(Math.max(...seen)).toBeLessThanOrEqual(100);
 	});
 });
 

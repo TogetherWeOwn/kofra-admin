@@ -79,7 +79,14 @@ export interface Ack {
 export interface AckStore {
 	list(keys: string[]): Promise<Ack[]>;
 	/** Records an acknowledgement and its audit row together. False when one exists. */
-	ack(a: Ack, requestId: string): Promise<boolean>;
+	ack(a: Ack, audit: AuditContext): Promise<boolean>;
+}
+
+/** Who and which request, for the audit row. */
+export interface AuditContext {
+	requestId: string;
+	/** The Access subject (stable user id), beside the email. */
+	actorSub: string;
 }
 
 /** The operator database's tables. Applied once per isolate; additive only. */
@@ -96,6 +103,7 @@ export const OPS_SCHEMA = [
 		id         INTEGER PRIMARY KEY,
 		at         INTEGER NOT NULL,
 		actor      TEXT NOT NULL,
+		actor_sub  TEXT NOT NULL,
 		action     TEXT NOT NULL,
 		target     TEXT NOT NULL,
 		result     TEXT NOT NULL,
@@ -105,6 +113,8 @@ export const OPS_SCHEMA = [
 ];
 
 export const NOTE_MAX = 500;
+/** D1 allows at most 100 bound parameters in one statement. */
+const IN_CHUNK = 100;
 export const KEY_MAX = 200;
 
 export function createD1AckStore(db: SqlDb): AckStore {
@@ -124,16 +134,21 @@ export function createD1AckStore(db: SqlDb): AckStore {
 			if (keys.length === 0) return [];
 			await ensure();
 			const unique = [...new Set(keys)].slice(0, ALERT_LIMIT);
-			const marks = unique.map((_, i) => `?${i + 1}`).join(',');
-			const { results } = await db
-				.prepare(
-					`SELECT alert_key, run_since, acked_at, acked_by, note FROM alert_ack WHERE alert_key IN (${marks})`
-				)
-				.bind(...unique)
-				.all<Ack>();
-			return results;
+			const out: Ack[] = [];
+			for (let i = 0; i < unique.length; i += IN_CHUNK) {
+				const part = unique.slice(i, i + IN_CHUNK);
+				const marks = part.map((_, j) => `?${j + 1}`).join(',');
+				const { results } = await db
+					.prepare(
+						`SELECT alert_key, run_since, acked_at, acked_by, note FROM alert_ack WHERE alert_key IN (${marks})`
+					)
+					.bind(...part)
+					.all<Ack>();
+				out.push(...results);
+			}
+			return out;
 		},
-		async ack(a, requestId) {
+		async ack(a, audit) {
 			await ensure();
 			const target = `${a.alert_key}@${a.run_since}`;
 			const res = (await db.batch([
@@ -145,17 +160,25 @@ export function createD1AckStore(db: SqlDb): AckStore {
 					.bind(a.alert_key, a.run_since, a.acked_at, a.acked_by, a.note),
 				db
 					.prepare(
-						'INSERT INTO admin_audit (at, actor, action, target, result, request_id) ' +
-							"SELECT ?1, ?2, 'alert.ack', ?3, CASE WHEN changes() = 1 THEN 'ok' ELSE 'exists' END, ?4"
+						'INSERT INTO admin_audit (at, actor, actor_sub, action, target, result, request_id) ' +
+							"SELECT ?1, ?2, ?3, 'alert.ack', ?4, CASE WHEN changes() = 1 THEN 'ok' ELSE 'exists' END, ?5"
 					)
-					.bind(a.acked_at, a.acked_by, target, requestId)
+					.bind(a.acked_at, a.acked_by, audit.actorSub, target, audit.requestId)
 			])) as { meta?: { changes?: number } }[];
 			return (res[0]?.meta?.changes ?? 0) === 1;
 		}
 	};
 }
 
-/** In-memory store for local runs without a database. Lost on restart. */
+/** For live mode without its operator database: every call fails, so nothing is acknowledged silently. */
+export function createUnavailableAckStore(): AckStore {
+	const fail = async (): Promise<never> => {
+		throw new Error('operator database not bound');
+	};
+	return { list: fail, ack: fail };
+}
+
+/** In-memory store for sample-data runs only. Lost on restart; no audit row. */
 export function createMemoryAckStore(): AckStore {
 	const rows = new Map<string, Ack>();
 	return {

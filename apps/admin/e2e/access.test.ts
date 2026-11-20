@@ -7,6 +7,10 @@ const ACCESS = 'http://127.0.0.1:4176';
 test('without an Access token every page and data route is 403', async ({ request }) => {
 	for (const path of [
 		'/',
+		'/alerts/',
+		'/storage/',
+		'/cost/',
+		'/api/alive',
 		'/alerts',
 		'/storage',
 		'/cost',
@@ -39,4 +43,9 @@ test('an action without an Access token is 403 and changes nothing', async ({ re
 		headers: { origin: ACCESS }
 	});
 	expect(res.status()).toBe(403);
+});
+
+test('the 403 itself carries a restrictive CSP', async ({ request }) => {
+	const res = await request.get(`${ACCESS}/`);
+	expect(res.headers()['content-security-policy']).toContain("default-src 'none'");
 });

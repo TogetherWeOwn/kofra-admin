@@ -48,3 +48,11 @@ test('dynamic pages carry the security headers and a strict CSP', async ({ reque
 	expect(h['referrer-policy']).toBe('no-referrer');
 	expect(h['strict-transport-security']).toContain('max-age=');
 });
+
+test('static assets carry the security headers too', async ({ request }) => {
+	const res = await request.get('/robots.txt');
+	const h = res.headers();
+	expect(h['x-content-type-options']).toBe('nosniff');
+	expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(h['strict-transport-security']).toContain('max-age=');
+});

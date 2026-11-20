@@ -6,7 +6,7 @@ import { KEY_MAX, NOTE_MAX } from '#lib/server/alerts.js';
 
 export const load: PageServerLoad = async ({ locals, depends }) => {
 	depends('ops:live');
-	return { alerts: await alertsSection(locals.ctx) };
+	return { alerts: await alertsSection(locals.ctx, locals.actor) };
 };
 
 export const actions: Actions = {
@@ -27,7 +27,12 @@ export const actions: Actions = {
 			return fail(400, { key, error: `The note is longer than ${NOTE_MAX} characters.` });
 		// Only an alert that is active now, in the run the page showed, can be acknowledged.
 		const ctx = locals.ctx;
-		const current = (await ctx.alerts.list(Date.now(), 0)).find((a) => a.key === key);
+		let current;
+		try {
+			current = (await ctx.alerts.list(Date.now(), 0)).find((a) => a.key === key);
+		} catch {
+			return fail(503, { key, error: 'The alert state could not be read. Try again.' });
+		}
 		if (!current || !current.active || current.active_since !== since) {
 			return fail(409, {
 				key,
@@ -37,7 +42,7 @@ export const actions: Actions = {
 		try {
 			const added = await ctx.acks.ack(
 				{ alert_key: key, run_since: since, acked_at: Date.now(), acked_by: locals.actor, note },
-				locals.requestId
+				{ requestId: locals.requestId, actorSub: locals.actorSub }
 			);
 			forget(`${ctx.mode}:alerts`);
 			return { key, done: added ? 'Acknowledged.' : 'It was already acknowledged.' };

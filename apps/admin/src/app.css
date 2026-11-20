@@ -358,16 +358,6 @@ button {
 	border-bottom: 1px solid var(--line);
 	flex-wrap: wrap;
 }
-.side-btn {
-	display: none;
-	background: none;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-	width: 40px;
-	height: 40px;
-	align-items: center;
-	justify-content: center;
-}
 .flags {
 	display: flex;
 	flex-wrap: wrap;
@@ -387,6 +377,7 @@ button {
 .top-r {
 	margin-left: auto;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 14px;
 	font-size: 13px;
@@ -938,25 +929,24 @@ button {
 	}
 }
 @media (max-width: 900px) {
+	/* The navigation becomes a plain bar above the page: no overlay, nothing hidden under it,
+	   and the focus order matches what is seen. */
 	.app {
 		grid-template-columns: minmax(0, 1fr);
-		position: relative;
 	}
 	.side {
-		display: none;
-		position: absolute;
-		top: 56px;
-		left: 0;
-		right: 0;
-		z-index: 20;
 		border-right: 0;
-		border-bottom: 1px solid var(--border-strong);
+		border-bottom: 1px solid var(--line);
+		padding: 10px 16px;
+		gap: 8px;
 	}
-	.side.is-open {
+	.side nav ul {
 		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
 	}
-	.side-btn {
-		display: inline-flex;
+	.side-foot {
+		display: none;
 	}
 	.app-content {
 		padding: 20px 16px;

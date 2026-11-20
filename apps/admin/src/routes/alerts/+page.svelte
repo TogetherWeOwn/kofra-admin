@@ -65,7 +65,7 @@
 						<dt>Acknowledged</dt>
 						<dd>
 							{a.ack
-								? `${a.ack.by}, ${dateTimeUtc(a.ack.at)}${a.ack.note ? ` · ${a.ack.note}` : ''}`
+								? `${a.ack.byYou ? 'By you' : 'Yes'}, ${dateTimeUtc(a.ack.at)}${a.ack.note ? ` · ${a.ack.note}` : ''}`
 								: 'No'}
 						</dd>
 					</dl>

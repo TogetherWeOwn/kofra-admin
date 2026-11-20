@@ -8,7 +8,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	const [ops, status, alerts] = await Promise.all([
 		snapshotSection(ctx),
 		statusSection(ctx, snap),
-		alertsSection(ctx)
+		alertsSection(ctx, locals.actor)
 	]);
 	return {
 		ops,

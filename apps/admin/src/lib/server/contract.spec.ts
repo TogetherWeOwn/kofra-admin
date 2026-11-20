@@ -107,32 +107,27 @@ describe('cost report', () => {
 });
 
 describe('status', () => {
-	it('reads providers by id and backbone only', () => {
-		const s = parseStatus({
-			environment: 'prod',
-			maintenance: 'off',
-			usage_counters: 'on',
-			hot: { pinned_bytes: 1, evictable_bytes: 2, cap_bytes: 3, low_watermark_bytes: 2 },
-			providers: [
-				{
-					id: 'p1',
-					backbone: 'b',
-					enabled: true,
-					healthy: false,
-					reason: 'auth',
-					cooling: true,
-					cooldown_until: 9
-				}
-			]
-		});
+	it('reads the status the service writes, providers by id and backbone only', () => {
+		const s = parseStatus(fx.statusCountersOn);
+		expect(s.usage_counters).toBe('on');
+		expect(s.hot.cap_bytes).toBe(107374182400);
 		expect(s.providers[0]).toMatchObject({
 			id: 'p1',
-			backbone: 'b',
-			healthy: false,
-			reason: 'auth',
-			cooling: true
+			backbone: 'bb1',
+			healthy: true,
+			reason: null
 		});
-		expect(s.hot.cap_bytes).toBe(3);
 		expect(Object.keys(s.providers[0]!)).not.toContain('host');
+	});
+	it('fails closed instead of showing defaults as live figures', () => {
+		expect(() => parseStatus({})).toThrow(ContractError);
+		expect(() => parseStatus({ ...fx.statusCountersOn, hot: {} })).toThrow(ContractError);
+		const p = fx.statusCountersOn.providers[0]!;
+		expect(() =>
+			parseStatus({ ...fx.statusCountersOn, providers: [{ ...p, healthy: undefined }] })
+		).toThrow(ContractError);
+		expect(() => parseStatus({ ...fx.statusCountersOn, providers: [{ ...p, reason: 5 }] })).toThrow(
+			ContractError
+		);
 	});
 });

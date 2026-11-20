@@ -345,41 +345,52 @@ export function parseBucketsPage(v: unknown): BucketsPage {
 
 export function parseStatus(v: unknown): ServiceStatus {
 	const o = obj(v, 'status');
-	const hot = obj(o.hot ?? {}, 'status.hot');
-	const warnings = Array.isArray(o.config_warnings)
-		? o.config_warnings.filter((w): w is string => typeof w === 'string')
-		: [];
+	const hot = obj(o.hot, 'status.hot');
+	const warnings = arr(o, 'config_warnings', 'status');
+	if (!warnings.every((w) => typeof w === 'string'))
+		throw new ContractError('status.config_warnings');
+	const dispatch = o.last_dispatch_at;
+	if (
+		dispatch !== null &&
+		dispatch !== undefined &&
+		(typeof dispatch !== 'number' || !Number.isFinite(dispatch))
+	) {
+		throw new ContractError('status.last_dispatch_at');
+	}
 	return {
-		environment: optStr(o, 'environment') ?? 'unknown',
-		maintenance: optStr(o, 'maintenance') ?? 'unknown',
-		usage_counters: optStr(o, 'usage_counters') ?? 'unknown',
-		gc_mode: optStr(o, 'gc_mode') ?? 'unknown',
+		environment: str(o, 'environment', 'status'),
+		maintenance: str(o, 'maintenance', 'status'),
+		usage_counters: str(o, 'usage_counters', 'status'),
+		gc_mode: str(o, 'gc_mode', 'status'),
 		required_backbones: optNum(o, 'required_backbones'),
-		config_warnings: warnings,
-		last_dispatch_at: optNum(o, 'last_dispatch_at'),
+		config_warnings: warnings as string[],
+		last_dispatch_at: typeof dispatch === 'number' ? dispatch : null,
 		hot: {
-			pinned_bytes: numOr(hot, 'pinned_bytes', 0),
-			evictable_bytes: numOr(hot, 'evictable_bytes', 0),
-			cap_bytes: numOr(hot, 'cap_bytes', 0),
-			low_watermark_bytes: numOr(hot, 'low_watermark_bytes', 0)
+			pinned_bytes: num(hot, 'pinned_bytes', 'status.hot'),
+			evictable_bytes: num(hot, 'evictable_bytes', 'status.hot'),
+			cap_bytes: num(hot, 'cap_bytes', 'status.hot'),
+			low_watermark_bytes: num(hot, 'low_watermark_bytes', 'status.hot')
 		},
-		providers: (Array.isArray(o.providers) ? o.providers : []).map((p, i) => {
-			const r = obj(p, `providers[${i}]`);
-			const id = r.id;
+		providers: arr(o, 'providers', 'status').map((p, i) => {
+			const w = `providers[${i}]`;
+			const r = obj(p, w);
+			const reason = r.reason;
+			if (reason !== null && reason !== undefined && typeof reason !== 'string')
+				throw new ContractError(`${w}.reason`);
 			return {
-				id: typeof id === 'string' ? id : String(numOr(r, 'id', i)),
-				backbone: optStr(r, 'backbone') ?? '',
-				priority: numOr(r, 'priority', 0),
-				enabled: r.enabled === true,
-				release: r.release === true,
-				max_conns: numOr(r, 'max_conns', 0),
-				held: numOr(r, 'held', 0),
-				holders: numOr(r, 'holders', 0),
-				failures: numOr(r, 'failures', 0),
-				cooling: r.cooling === true,
-				cooldown_until: numOr(r, 'cooldown_until', 0),
-				healthy: r.healthy !== false,
-				reason: optStr(r, 'reason')
+				id: str(r, 'id', w),
+				backbone: str(r, 'backbone', w),
+				priority: num(r, 'priority', w),
+				enabled: bool(r, 'enabled', w),
+				release: bool(r, 'release', w),
+				max_conns: num(r, 'max_conns', w),
+				held: num(r, 'held', w),
+				holders: num(r, 'holders', w),
+				failures: num(r, 'failures', w),
+				cooling: bool(r, 'cooling', w),
+				cooldown_until: num(r, 'cooldown_until', w),
+				healthy: bool(r, 'healthy', w),
+				reason: typeof reason === 'string' ? reason : null
 			};
 		})
 	};

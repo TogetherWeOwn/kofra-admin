@@ -1,12 +1,18 @@
 // Chart geometry shared by the line and column charts. Pure functions.
 
 /** A rounded axis maximum and its ticks: 0 and four clean steps. */
-export function niceScale(max: number, steps = 4): { max: number; ticks: number[] } {
+export function niceScale(
+	max: number,
+	steps = 4,
+	integer = false
+): { max: number; ticks: number[] } {
 	if (!Number.isFinite(max) || max <= 0) return { max: 1, ticks: [0, 1] };
 	const raw = max / steps;
 	const mag = 10 ** Math.floor(Math.log10(raw));
 	const norm = raw / mag;
-	const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+	let step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+	// Counts get whole-number ticks only (no "0.3 failures").
+	if (integer) step = Math.max(1, Math.ceil(step));
 	const top = step * Math.ceil(max / step - 1e-9);
 	const ticks: number[] = [];
 	for (let v = 0; v <= top + step / 2; v += step) ticks.push(+v.toPrecision(12));
@@ -60,4 +66,10 @@ export function endLabelsFit(ys: number[], minGap = 14): boolean {
 	const s = [...ys].sort((a, b) => a - b);
 	for (let i = 1; i < s.length; i++) if (s[i]! - s[i - 1]! < minGap) return false;
 	return true;
+}
+
+/** Shortens a label to `max` characters with an ellipsis; the full text stays in the table and tooltip. */
+export function truncate(label: string, max: number): string {
+	if (max < 2 || label.length <= max) return label;
+	return `${label.slice(0, max - 1)}…`;
 }

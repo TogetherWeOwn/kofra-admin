@@ -7,6 +7,7 @@ import {
 	createD1AckStore,
 	createD1AlertsSource,
 	createMemoryAckStore,
+	createUnavailableAckStore,
 	type AckStore,
 	type AlertsSource,
 	type SqlDb
@@ -90,7 +91,11 @@ export function contextFor(env: AdminEnv): AdminContext {
 		mode,
 		source,
 		alerts,
-		acks: env.OPS_DB ? createD1AckStore(env.OPS_DB) : createMemoryAckStore(),
+		acks: env.OPS_DB
+			? createD1AckStore(env.OPS_DB)
+			: mode === 'mock'
+				? createMemoryAckStore()
+				: createUnavailableAckStore(),
 		verifyAccess: createAccessVerifier({
 			teamDomain: env.ACCESS_TEAM_DOMAIN,
 			aud: env.ACCESS_AUD,

@@ -29,6 +29,7 @@
 	const objectsPerMin = $derived(changePerMinute(samples, 'objects'));
 
 	const hourLabels = $derived(ops?.hours.map((h) => hourLabel(h.hour)) ?? []);
+	const hourFull = $derived(ops?.hours.map((h) => dateTimeUtc(h.hour * 3_600_000)) ?? []);
 	const signed = (n: number, f: (v: number) => string) => (n < 0 ? `−${f(-n)}` : `+${f(n)}`);
 </script>
 
@@ -223,6 +224,8 @@
 			title="Pipeline events per hour"
 			sub="Last 48 completed hours, UTC. Rows posted, verified and released."
 			x={hourLabels}
+			xFull={hourFull}
+			integer
 			xHeading="Hour (UTC)"
 			series={[
 				{ name: 'Posted', slot: 's1', values: ops.hours.map((h) => h.posts) },
@@ -240,6 +243,8 @@
 				title="Failures per hour"
 				sub="Last 48 completed hours, UTC. Attempts that failed and will be retried."
 				x={hourLabels}
+				xFull={hourFull}
+				integer
 				xHeading="Hour (UTC)"
 				series={[{ name: 'Failures', slot: 's1', values: ops.hours.map((h) => h.failures) }]}
 				summary="Column chart of failed attempts per hour over the last 48 hours."
@@ -304,7 +309,7 @@
 								</td>
 								<th scope="row">{a.title}</th>
 								<td class="nowrap">{a.activeSince ? dateTimeUtc(a.activeSince) : '–'}</td>
-								<td class="nowrap">{a.ack ? a.ack.by : 'No'}</td>
+								<td class="nowrap">{a.ack ? (a.ack.byYou ? 'Yes, by you' : 'Yes') : 'No'}</td>
 							</tr>
 						{/each}
 					</tbody>

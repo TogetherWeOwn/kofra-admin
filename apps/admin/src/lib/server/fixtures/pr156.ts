@@ -105,3 +105,61 @@ export const costMinimal = { month_to_date_usd: 1.25, lines: [{ name: 'd1_rows_w
 
 /** `GET /_admin/cost` without a report: 404 with this body. */
 export const costNone = { error: 'NoCostReport', message: 'No cost report has been written.' };
+
+/** `GET /_admin/status` with the counters on (the fields the status handler writes). */
+export const statusCountersOn = {
+	write_intents: {
+		sweep: 'on',
+		open_writes: 0,
+		waiting_writes: 0,
+		oldest_waiting_at: null,
+		kept_writes: 0,
+		kept_slices: 0,
+		oldest_kept_at: null,
+		anomalies: 0
+	},
+	hot: {
+		pinned_bytes: 2,
+		pinned_extents: 1,
+		evictable_bytes: 0,
+		evictable_extents: 0,
+		cap_bytes: 107374182400,
+		low_watermark_bytes: 96636764160
+	},
+	environment: 'dev',
+	maintenance: 'off',
+	replay_unfinished: false,
+	catalogue_rolled_back: false,
+	catalogue_id_mismatch: false,
+	gc_mode: 'disposable',
+	real_data_ready: true,
+	required_backbones: 1,
+	config_warnings: [],
+	inflight_peak_bytes: 0,
+	inflight_bytes: 0,
+	inflight_budget_bytes: 268435456,
+	job_budget_bytes: 134217728,
+	usage_counters: 'on',
+	outbox: { post: 1, done: 1 },
+	dead: 0,
+	last_dispatch_at: null,
+	providers: [
+		{
+			id: 'p1',
+			backbone: 'bb1',
+			priority: 0,
+			enabled: true,
+			release: true,
+			max_conns: 4,
+			max_ips: null,
+			route: 'direct',
+			held: 0,
+			holders: 0,
+			failures: 0,
+			cooling: false,
+			cooldown_until: 0,
+			healthy: true,
+			reason: null
+		}
+	]
+};

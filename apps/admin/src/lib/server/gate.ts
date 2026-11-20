@@ -7,7 +7,7 @@ import type { AdminContext } from './context.js';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
-export type GateResult = { ok: true; actor: string } | { ok: false; reason: string };
+export type GateResult = { ok: true; actor: string; sub: string } | { ok: false; reason: string };
 
 /**
  * `DEV_AUTH=local` is for the local Workers runtime (tests, `wrangler dev`)
@@ -16,10 +16,15 @@ export type GateResult = { ok: true; actor: string } | { ok: false; reason: stri
  */
 export async function checkRequest(request: Request, ctx: AdminContext): Promise<GateResult> {
 	const url = new URL(request.url);
-	if (ctx.devAuth && LOOPBACK.has(url.hostname)) return { ok: true, actor: 'local-dev' };
+	if (ctx.devAuth && LOOPBACK.has(url.hostname))
+		return { ok: true, actor: 'local-dev', sub: 'local-dev' };
 	try {
 		const claims = await ctx.verifyAccess(request.headers.get('cf-access-jwt-assertion'));
-		return { ok: true, actor: claims.email.toLowerCase() };
+		return {
+			ok: true,
+			actor: claims.email.toLowerCase(),
+			sub: typeof claims.sub === 'string' ? claims.sub : ''
+		};
 	} catch (e) {
 		return { ok: false, reason: e instanceof AccessDenied ? e.reason : 'error' };
 	}

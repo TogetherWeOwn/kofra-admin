@@ -1,6 +1,6 @@
 // Turns the service's responses into what the pages show. Pure functions.
 
-import type { OpsSnapshot, ServiceStatus } from './contract.js';
+import type { OpsSnapshot, ServiceStatus, UsageHour } from './contract.js';
 import type { AlertView } from './alerts.js';
 import type {
 	AlertItem,
@@ -35,10 +35,27 @@ function stageTone(oldestMs: number | null, warnMs: number, critMs: number): Ton
 	return 'good';
 }
 
+/**
+ * The hour under way by the clock, and what has happened in it so far. The
+ * service files its `current` hour only when the next event arrives, so after
+ * a quiet spell `current` is an older, finished hour: it is then history and
+ * nothing has happened this hour yet.
+ */
+export function thisHour(snap: OpsSnapshot): UsageHour {
+	const nowHour = Math.floor(snap.now / HOUR);
+	const c = snap.counters.current;
+	return c.hour === nowHour
+		? c
+		: { hour: nowHour, posts: 0, verifies: 0, releases: 0, dead: 0, failures: 0 };
+}
+
 /** The last `count` completed hours, oldest first, zero-filled (an hour without events has no row). */
 export function fillHours(snap: OpsSnapshot, count: number): HourPoint[] {
-	const current = snap.counters.current.hour || Math.floor(snap.now / HOUR);
+	const current = Math.floor(snap.now / HOUR);
 	const byHour = new Map(snap.hours.map((h) => [h.hour, h]));
+	// A finished hour the service still holds as its `current` one.
+	const held = snap.counters.current;
+	if (held.hour > 0 && held.hour < current && !byHour.has(held.hour)) byHour.set(held.hour, held);
 	const out: HourPoint[] = [];
 	for (let h = current - count; h < current; h++) {
 		const r = byHour.get(h);
@@ -58,8 +75,9 @@ export function opsView(snap: OpsSnapshot, hours = 48): OpsView {
 	const c = snap.counters;
 	const filled = fillHours(snap, hours);
 	const last = filled.at(-1);
+	const now = thisHour(snap);
 	// Fraction of the current hour elapsed; a pace is shown only after 5 min.
-	const elapsed = (snap.now - c.current.hour * HOUR) / HOUR;
+	const elapsed = (snap.now - now.hour * HOUR) / HOUR;
 	const pace = (n: number) => (elapsed >= 5 / 60 && elapsed <= 1 ? Math.round(n / elapsed) : null);
 
 	const stage = (
@@ -96,19 +114,12 @@ export function opsView(snap: OpsSnapshot, hours = 48): OpsView {
 		unreleasedBytes: c.unreleased_bytes,
 		unreleasedExtents: c.extents_unreleased,
 		stages: [
-			stage(
-				'post',
-				'Post',
-				last?.posts ?? 0,
-				c.current.posts,
-				c.outbox_post,
-				snap.oldest_due_ms.post
-			),
+			stage('post', 'Post', last?.posts ?? 0, now.posts, c.outbox_post, snap.oldest_due_ms.post),
 			stage(
 				'verify',
 				'Verify',
 				last?.verifies ?? 0,
-				c.current.verifies,
+				now.verifies,
 				c.outbox_verify,
 				snap.oldest_due_ms.verify
 			),
@@ -116,7 +127,7 @@ export function opsView(snap: OpsSnapshot, hours = 48): OpsView {
 				'release',
 				'Release',
 				last?.releases ?? 0,
-				c.current.releases,
+				now.releases,
 				c.outbox_release,
 				snap.oldest_due_ms.release
 			)
@@ -124,7 +135,7 @@ export function opsView(snap: OpsSnapshot, hours = 48): OpsView {
 		errors: {
 			failuresLastHour: last?.failures ?? 0,
 			deadLastHour: last?.dead ?? 0,
-			failuresThisHour: c.current.failures,
+			failuresThisHour: now.failures,
 			deadRows,
 			tone: errTone,
 			toneWord: deadRows > 0 ? `${deadRows} dead` : errTone === 'warning' ? 'Retrying' : 'OK'
@@ -194,7 +205,7 @@ export function statusView(s: ServiceStatus, now: number): StatusView {
 	};
 }
 
-export function alertItems(alerts: AlertView[]): AlertItem[] {
+export function alertItems(alerts: AlertView[], actor: string): AlertItem[] {
 	return alerts
 		.map((a) => ({
 			key: a.key,
@@ -206,7 +217,7 @@ export function alertItems(alerts: AlertView[]): AlertItem[] {
 			activeSince: a.active_since,
 			lastSeenAt: a.last_seen_at,
 			resolvedAt: a.resolved_at,
-			ack: a.ack ? { by: a.ack.acked_by, at: a.ack.acked_at, note: a.ack.note } : null
+			ack: a.ack ? { byYou: a.ack.acked_by === actor, at: a.ack.acked_at, note: a.ack.note } : null
 		}))
 		.sort((x, y) => {
 			// Active first; unacknowledged pages before the rest; newest first.

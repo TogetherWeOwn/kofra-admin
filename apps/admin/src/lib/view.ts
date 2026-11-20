@@ -97,7 +97,8 @@ export interface AlertItem {
 	activeSince: number | null;
 	lastSeenAt: number;
 	resolvedAt: number | null;
-	ack: { by: string; at: number; note: string } | null;
+	/** `byYou`: acknowledged by the signed-in user. The email itself stays on the server. */
+	ack: { byYou: boolean; at: number; note: string } | null;
 }
 
 export interface BucketView {

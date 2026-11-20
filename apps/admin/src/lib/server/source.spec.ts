@@ -69,6 +69,30 @@ describe('live source', () => {
 		await expect(down.source.opsSnapshot(1)).rejects.toMatchObject({ code: 'unreachable' });
 		const big = fake(() => new Response('x'.repeat(600 * 1024)));
 		await expect(big.source.cost()).rejects.toMatchObject({ code: 'too-large' });
+		// No Content-Length: the cap is counted while reading, and reading stops there.
+		let pulled = 0;
+		const endless = new ReadableStream<Uint8Array>({
+			pull(c) {
+				pulled++;
+				c.enqueue(new Uint8Array(64 * 1024));
+			}
+		});
+		const streamed = fake(() => new Response(endless));
+		await expect(streamed.source.cost()).rejects.toMatchObject({ code: 'too-large' });
+		expect(pulled).toBeLessThan(20);
+		// A body that breaks off is a fault with a code, not an internal error.
+		const broken = new ReadableStream<Uint8Array>({
+			pull(c) {
+				c.error(new Error('reset'));
+			}
+		});
+		await expect(fake(() => new Response(broken)).source.cost()).rejects.toMatchObject({
+			code: 'body-failed'
+		});
+	});
+	it('keeps only a plain error code from the service', async () => {
+		const { source } = fake(() => Response.json({ error: '<script>x</script>' }, { status: 500 }));
+		await expect(source.status()).rejects.toMatchObject({ code: 'error' });
 	});
 	it('refuses to start without a host or a token', () => {
 		const fetcher: Fetcher = { fetch: async () => new Response() };
@@ -76,5 +100,9 @@ describe('live source', () => {
 			createLiveSource({ fetcher, adminHost: 'not a host', readToken: TOKEN })
 		).toThrow();
 		expect(() => createLiveSource({ fetcher, adminHost: HOST, readToken: '' })).toThrow();
+		// One label is a host name too (the service compares ADMIN_HOST with the Host header).
+		expect(() =>
+			createLiveSource({ fetcher, adminHost: 'storage', readToken: TOKEN })
+		).not.toThrow();
 	});
 });

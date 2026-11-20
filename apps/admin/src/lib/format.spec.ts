@@ -8,11 +8,14 @@ describe('formatting', () => {
 		expect(bytes(5.3 * 1024 ** 4)).toBe('5.30 TiB');
 		expect(bytes(-2048)).toBe('−2.00 KiB');
 		expect(bytes(null)).toBe('–');
+		expect(bytes(1_048_575)).toBe('1.00 MiB');
 	});
 	it('writes counts, money and durations', () => {
 		expect(int(1234567)).toBe('1,234,567');
 		expect(compact(12_900)).toBe('13K');
 		expect(compact(1500)).toBe('1.5K');
+		expect(compact(999_950)).toBe('1M');
+		expect(compact(0.25)).toBe('0.25');
 		expect(usd(1234.5)).toBe('$1,234.50');
 		expect(duration(90_000)).toBe('1 min');
 		expect(duration(7 * 3_600_000 + 21 * 60_000)).toBe('7 h 21 min');

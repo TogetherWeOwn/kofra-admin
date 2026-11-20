@@ -21,6 +21,8 @@
 		series,
 		summary,
 		xHeading,
+		xFull = undefined,
+		integer = false,
 		format = (v: number) => compact(v),
 		refreshing = false
 	}: {
@@ -32,6 +34,10 @@
 		series: Series[];
 		summary: string;
 		xHeading: string;
+		/** Full labels for the tooltip and table (e.g. with the day), when `x` is short. */
+		xFull?: string[];
+		/** Whole-number axis ticks (counts). */
+		integer?: boolean;
 		format?: (v: number) => string;
 		refreshing?: boolean;
 	} = $props();
@@ -43,7 +49,8 @@
 	const x0 = pad.l;
 	const x1 = $derived(Math.max(pad.l + 10, width - pad.r));
 	const y0 = height - pad.b;
-	const scale = $derived(niceScale(Math.max(0, ...series.flatMap((s) => s.values))));
+	const full = $derived(xFull ?? x);
+	const scale = $derived(niceScale(Math.max(0, ...series.flatMap((s) => s.values)), 4, integer));
 	const px = (i: number) => (n <= 1 ? x0 : x0 + ((x1 - x0) * i) / (n - 1));
 	const py = (v: number) => y0 - ((y0 - pad.t) * v) / scale.max;
 	const every = $derived(labelEvery(n, x1 - x0, 52));
@@ -52,6 +59,7 @@
 
 	let active = $state<number | null>(null);
 	let tableOpen = $state(false);
+	let spoken = $state('');
 
 	function onMove(e: PointerEvent) {
 		const svg =
@@ -66,6 +74,9 @@
 			const step = e.key === 'ArrowRight' ? 1 : -1;
 			active =
 				active === null ? (step > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, active + step));
+			// Read out only what the user asked for; polls never speak.
+			const i = active;
+			spoken = `${full[i] ?? ''}: ${series.map((s) => `${s.name} ${format(s.values[i] ?? 0)}`).join(', ')}`;
 		} else if (e.key === 'Escape') active = null;
 	}
 
@@ -77,7 +88,7 @@
 			name: s.name,
 			value: format(s.values[i] ?? 0)
 		}));
-		const title = x[i] ?? '';
+		const title = full[i] ?? '';
 		const chars = Math.max(title.length, ...rows.map((r) => r.value.length + r.name.length + 2));
 		const w = 28 + chars * 7;
 		const h = 22 + rows.length * 18;
@@ -121,7 +132,7 @@
 		<svg
 			viewBox="0 0 {width} {height}"
 			role="img"
-			aria-label="{summary} Use the left and right arrow keys to read values."
+			aria-label="{summary} The values are in the table view; the left and right arrow keys read them out."
 			tabindex="0"
 			onkeydown={onKey}
 			onblur={() => (active = null)}
@@ -187,6 +198,7 @@
 			{/if}
 		</svg>
 	</div>
+	<p class="sr" aria-live="polite">{spoken}</p>
 	<div class="chart-table" id="{id}-table" hidden={!tableOpen}>
 		<table>
 			<caption class="sr">{title}</caption>
@@ -197,7 +209,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each x as label, i (i)}
+				{#each full as label, i (i)}
 					<tr>
 						<th scope="row">{label}</th>
 						{#each series as s (s.name)}<td class="num">{format(s.values[i] ?? 0)}</td>{/each}
