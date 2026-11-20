@@ -151,6 +151,11 @@ test('a note being typed is not lost to a poll', async ({ page }) => {
 	await page.clock.runFor(25_000);
 	expect(polls).toBe(0);
 	await expect(note).toHaveValue('half a thought');
+	// Focus elsewhere: updates resume, and the draft stays in its field.
+	await page.getByRole('heading', { level: 1 }).click();
+	await page.clock.runFor(10_500);
+	await expect.poll(() => polls).toBeGreaterThan(0);
+	await expect(note).toHaveValue('half a thought');
 });
 
 test('a chart has a table view and can be read with the keyboard', async ({ page }) => {

@@ -14,6 +14,17 @@
 	const totalBytes = $derived(b?.buckets.reduce((s, x) => s + x.bytes, 0) ?? 0);
 	const totalObjects = $derived(b?.buckets.reduce((s, x) => s + x.objects, 0) ?? 0);
 	const top = $derived(b?.buckets.slice(0, 10) ?? []);
+	// One binary unit for the whole chart, chosen by the largest bucket, so ticks and bars agree.
+	const unit = $derived.by(() => {
+		const max = Math.max(0, ...top.map((x) => x.bytes));
+		const units = [
+			{ name: 'TiB', size: 1024 ** 4 },
+			{ name: 'GiB', size: 1024 ** 3 },
+			{ name: 'MiB', size: 1024 ** 2 },
+			{ name: 'KiB', size: 1024 }
+		];
+		return units.find((u) => max >= u.size) ?? { name: 'B', size: 1 };
+	});
 </script>
 
 <svelte:head><title>Storage · Kofra admin</title></svelte:head>
@@ -77,12 +88,14 @@
 		<ColumnChart
 			id="bucket-chart"
 			title="Largest buckets"
-			sub="Live bytes per bucket, largest first (top {top.length})."
+			sub="Live data per bucket in {unit.name}, largest first (top {top.length})."
 			x={top.map((x) => x.name)}
 			xHeading="Bucket"
-			series={[{ name: 'Stored', slot: 's1', values: top.map((x) => x.bytes) }]}
-			format={(v) => bytes(v)}
-			axisFormat={(v) => bytes(v, 0)}
+			series={[
+				{ name: `Stored (${unit.name})`, slot: 's1', values: top.map((x) => x.bytes / unit.size) }
+			]}
+			format={(v) => `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${unit.name}`}
+			axisFormat={(v) => `${+v.toPrecision(3)} ${unit.name}`}
 			summary="Column chart of the largest buckets by stored bytes."
 			valueLabels
 		/>

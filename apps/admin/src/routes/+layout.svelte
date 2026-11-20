@@ -29,11 +29,14 @@
 
 	let inFlight = false;
 
-	/** True while the owner is typing an acknowledgement note: a reload would lose it. */
+	/**
+	 * True while the owner is typing an acknowledgement note (focus in a note
+	 * with text). A draft left behind does not stop updates: the field keeps
+	 * its text across reloads; only a reload that fails could lose it.
+	 */
 	function typing(): boolean {
-		return [...document.querySelectorAll<HTMLInputElement>('.ack-form input[name="note"]')].some(
-			(i) => i.value !== ''
-		);
+		const el = document.activeElement;
+		return el instanceof HTMLInputElement && el.name === 'note' && el.value !== '';
 	}
 
 	/**
