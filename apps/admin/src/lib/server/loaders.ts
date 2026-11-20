@@ -2,8 +2,8 @@
 // returns a Section: data, when it was read, and whether it is stale.
 
 import type { AdminContext } from './context.js';
-import { cached, describe, TTL } from './context.js';
-import type { BucketUsage, CostReport, OpsSnapshot } from './contract.js';
+import { cached, describe, lastGood, TTL } from './context.js';
+import type { BucketUsage, CostReport, OpsSnapshot, ServiceStatus } from './contract.js';
 import { alertItems, opsView, statusView } from './derive.js';
 import { withAcks } from './alerts.js';
 import type { AlertItem, BucketView, OpsView, Section, StatusView } from '#lib/view.js';
@@ -42,13 +42,16 @@ export async function statusSection(
 	if (ctx.mode === 'live') {
 		const s = snap ?? (await rawSnapshot(ctx));
 		if (!s.ok || !s.data.seeded) {
+			// Not read now; the last status read, if any, is shown as stale.
+			const prev = lastGood<ServiceStatus>(`${ctx.mode}:status`);
+			const now = Date.now();
 			return {
 				ok: false,
 				error: s.ok
 					? 'status: not read while the usage counters are off'
 					: 'status: waits for the snapshot',
-				data: null,
-				asOf: null,
+				data: prev ? statusView(prev.value, now) : null,
+				asOf: prev?.at ?? null,
 				stale: true
 			};
 		}

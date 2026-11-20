@@ -117,7 +117,7 @@ interface Entry {
 }
 
 const fresh = new Map<string, Entry>();
-const lastGood = new Map<string, Entry>();
+const lastGoodEntries = new Map<string, Entry>();
 const inflight = new Map<string, Promise<unknown>>();
 
 /** Refresh classes (design §3): seconds a value is served before it is read again. */
@@ -156,10 +156,10 @@ export async function cached<T>(
 		const at = now();
 		const entry = { at, value };
 		fresh.set(key, entry);
-		lastGood.set(key, entry);
+		lastGoodEntries.set(key, entry);
 		return { ok: true, data: value, asOf: at, stale: false };
 	} catch (e) {
-		const prev = lastGood.get(key);
+		const prev = lastGoodEntries.get(key);
 		return {
 			ok: false,
 			error: describe(e),
@@ -170,8 +170,14 @@ export async function cached<T>(
 	}
 }
 
+/** The last value read without error for a key, and when. */
+export function lastGood<T>(key: string): { at: number; value: T } | null {
+	const e = lastGoodEntries.get(key);
+	return e ? { at: e.at, value: e.value as T } : null;
+}
+
 /** Drops cached values (tests; after an action that changes a value). */
 export function forget(prefix = ''): void {
 	for (const k of [...fresh.keys()]) if (k.startsWith(prefix)) fresh.delete(k);
-	if (!prefix) lastGood.clear();
+	if (!prefix) lastGoodEntries.clear();
 }

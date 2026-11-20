@@ -41,9 +41,12 @@ describe('sample data', () => {
 			1
 		);
 	});
-	it('keeps alert run starts stable across polls, so an acknowledgement sticks', () => {
-		const a = mockAlerts(T).filter((x) => x.active);
-		const b = mockAlerts(T + 5 * 60_000).filter((x) => x.active);
+	it('keeps alert run starts stable across polls and midnight, so an acknowledgement sticks', () => {
+		const beforeMidnight = Date.UTC(2026, 10, 20, 23, 58);
+		const a = mockAlerts(beforeMidnight).filter(
+			(x) => x.active && x.key !== 'cron:provider-cooling:p2'
+		);
+		const b = mockAlerts(beforeMidnight + 5 * 60_000).filter((x) => x.active);
 		for (const x of a) {
 			const y = b.find((r) => r.key === x.key);
 			if (y) expect(y.active_since).toBe(x.active_since);

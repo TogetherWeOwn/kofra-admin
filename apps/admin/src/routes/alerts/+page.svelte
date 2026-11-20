@@ -35,11 +35,13 @@
 
 <section class="card" aria-labelledby="act-h">
 	<div class="card-bar"><h2 id="act-h" class="h3">Active ({active.length})</h2></div>
-	{#if active.length === 0}
+	{#if data.alerts.data === null}
+		<p class="empty">Alert state is not available.</p>
+	{:else if active.length === 0}
 		<p class="empty"><Badge tone="good" word="Nothing holds now" /></p>
 	{:else}
 		<ul>
-			{#each active as a (a.key)}
+			{#each active as a (`${a.key}@${a.activeSince}`)}
 				<li class="alert-item" data-alert={a.key}>
 					<div class="ph">
 						<div>

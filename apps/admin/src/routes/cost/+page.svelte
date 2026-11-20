@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stackable } from '#lib/cost.js';
 	import { shortDate, usd } from '#lib/format.js';
 	import AsOf from '#lib/components/AsOf.svelte';
 	import ColumnChart from '#lib/components/ColumnChart.svelte';
@@ -8,7 +9,7 @@
 	let { data } = $props();
 	const r = $derived(data.cost.data);
 	const days = $derived(r?.daily.slice(-30) ?? []);
-	const byProduct = $derived(days.some((d) => Object.keys(d.by_product).length > 0));
+	const byProduct = $derived(stackable(days));
 	const PRODUCTS = [
 		{ key: 'workers', name: 'Workers', slot: 's1' },
 		{ key: 'r2', name: 'R2', slot: 's2' },

@@ -289,8 +289,10 @@ export function mockAlerts(now: number): AlertRow[] {
 	const minute = Math.floor(now / 60_000);
 	const cooling = noise(Math.floor(minute / 20)) < 0.35;
 	// Stable start times (an acknowledgement is keyed by the run's start).
-	const dayStart = now - (now % 86_400_000);
-	const since = (ms: number) => dayStart - ms;
+	// Run starts move once a week, so a sample acknowledgement holds for days.
+	const WEEK = 7 * 86_400_000;
+	const anchor = now - (now % WEEK) + 86_400_000;
+	const since = (ms: number) => (anchor <= now ? anchor : anchor - WEEK) - ms;
 	const seen = now - (now % 60_000);
 	const rows: AlertRow[] = [
 		{
