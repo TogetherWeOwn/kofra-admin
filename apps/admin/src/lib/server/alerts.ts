@@ -122,7 +122,7 @@ export function createD1AckStore(db: SqlDb): AckStore {
 	const ensure = () => {
 		ready ??= db
 			.batch(OPS_SCHEMA.map((sql) => db.prepare(sql)))
-			.then(() => undefined)
+			.then(() => upgrade(db))
 			.catch((e: unknown) => {
 				ready = null;
 				throw e;
@@ -168,6 +168,16 @@ export function createD1AckStore(db: SqlDb): AckStore {
 			return (res[0]?.meta?.changes ?? 0) === 1;
 		}
 	};
+}
+
+/** Additive upgrades of tables made by an earlier version (columns only ever added). */
+async function upgrade(db: SqlDb): Promise<void> {
+	const { results } = await db
+		.prepare("SELECT name FROM pragma_table_info('admin_audit') WHERE name = 'actor_sub'")
+		.all<{ name: string }>();
+	if (results.length === 0) {
+		await db.prepare("ALTER TABLE admin_audit ADD COLUMN actor_sub TEXT NOT NULL DEFAULT ''").run();
+	}
 }
 
 /** For live mode without its operator database: every call fails, so nothing is acknowledged silently. */

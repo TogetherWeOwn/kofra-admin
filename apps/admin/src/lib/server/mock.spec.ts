@@ -52,6 +52,17 @@ describe('sample data', () => {
 			if (y) expect(y.active_since).toBe(x.active_since);
 		}
 	});
+	it('applies the history window like the live reader', async () => {
+		const { contextFor } = await import('./context.js');
+		const ctx = contextFor({ DATA_SOURCE: 'mock' });
+		// A week after the sample export alert resolved, it is out of a 7-day window.
+		const late = Date.UTC(2026, 10, 26, 6, 0);
+		const old = (rows: { active: boolean; resolved_at: number | null }[]) =>
+			rows.filter((r) => !r.active && (r.resolved_at ?? 0) < late - 7 * 86_400_000);
+		// Unfiltered, the sample still holds it; through the source it is gone.
+		expect(old(mockAlerts(late)).length).toBeGreaterThan(0);
+		expect(old(await ctx.alerts.list(late, 7 * 86_400_000))).toEqual([]);
+	});
 	it('is a source', async () => {
 		const s = createMockSource(() => T);
 		expect(s.kind).toBe('mock');

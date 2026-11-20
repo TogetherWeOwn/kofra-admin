@@ -82,6 +82,33 @@ describe('acknowledgements in the operator database', () => {
 	});
 });
 
+describe('operator database upgrade', () => {
+	it('adds actor_sub to an audit table made by the first version', async () => {
+		const db = sqliteD1();
+		db.raw
+			.exec(`CREATE TABLE admin_audit (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL,
+			action TEXT NOT NULL, target TEXT NOT NULL, result TEXT NOT NULL, request_id TEXT NOT NULL)`);
+		db.raw.exec(
+			`INSERT INTO admin_audit (at, actor, action, target, result, request_id) VALUES (1, 'o', 'alert.ack', 't', 'ok', 'r0')`
+		);
+		const store = createD1AckStore(db);
+		expect(
+			await store.ack(
+				{ alert_key: 'k', run_since: 1, acked_at: 2, acked_by: 'o', note: '' },
+				{ requestId: 'r1', actorSub: 's1' }
+			)
+		).toBe(true);
+		expect(
+			db.raw.prepare('SELECT request_id, actor_sub FROM admin_audit ORDER BY id').all()
+		).toEqual([
+			{ request_id: 'r0', actor_sub: '' },
+			{ request_id: 'r1', actor_sub: 's1' }
+		]);
+		// A second store (another isolate) finds the column and changes nothing.
+		await createD1AckStore(db).list(['k']);
+	});
+});
+
 describe('acknowledgement lookups', () => {
 	it('stay under the 100-parameter limit per statement', async () => {
 		const db = sqliteD1();

@@ -106,7 +106,10 @@
 			// Read out only what the user asked for; polls never speak.
 			const i = active;
 			spoken = `${full[i] ?? ''}: ${series.map((s) => `${s.name} ${format(s.values[i] ?? 0)}`).join(', ')}`;
-		} else if (e.key === 'Escape') active = null;
+		} else if (e.key === 'Escape') {
+			active = null;
+			spoken = '';
+		}
 	}
 
 	const tip = $derived.by(() => {
@@ -123,7 +126,8 @@
 		const w = 28 + chars * 7;
 		const hh = 22 + rows.length * 18;
 		const c = cx(i);
-		const left = c + 16 + w > width ? c - 16 - w : c + 16;
+		// The side with room, then kept inside the plot so nothing is clipped.
+		const left = Math.max(0, Math.min(width - w, c + 16 + w > width ? c - 16 - w : c + 16));
 		return { i, left, top: pad.t, w, h: hh, title, rows };
 	});
 </script>
@@ -165,7 +169,10 @@
 			aria-label="{summary} The values are in the table view; the left and right arrow keys read them out."
 			tabindex="0"
 			onkeydown={onKey}
-			onblur={() => (active = null)}
+			onblur={() => {
+				active = null;
+				spoken = '';
+			}}
 		>
 			<g class="grid">
 				{#each scale.ticks as t (t)}

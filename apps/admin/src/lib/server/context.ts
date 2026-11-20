@@ -85,7 +85,12 @@ export function contextFor(env: AdminEnv): AdminContext {
 				};
 	} else {
 		source = createMockSource();
-		alerts = { kind: 'mock', list: async (now) => mockAlerts(now) };
+		alerts = {
+			kind: 'mock',
+			// The same history window the live reader applies.
+			list: async (now, sinceMs) =>
+				mockAlerts(now).filter((a) => a.active || (a.resolved_at ?? 0) >= now - sinceMs)
+		};
 	}
 	const ctx: AdminContext = {
 		mode,
