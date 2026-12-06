@@ -9,13 +9,13 @@ import { withAcks } from './alerts.js';
 import type { AlertItem, BucketView, OpsView, Section, StatusView } from '#lib/view.js';
 
 /** Hours of history the overview charts. */
-export const CHART_HOURS = 48;
+const CHART_HOURS = 48;
 /** Resolved alerts shown for this long. */
-export const RESOLVED_WINDOW_MS = 7 * 86_400_000;
+const RESOLVED_WINDOW_MS = 7 * 86_400_000;
 /** Pages of 200 buckets read at most (2,000 buckets). */
-export const MAX_BUCKET_PAGES = 10;
+const MAX_BUCKET_PAGES = 10;
 
-export function mapSection<A, B>(s: Section<A>, f: (a: A) => B): Section<B> {
+function mapSection<A, B>(s: Section<A>, f: (a: A) => B): Section<B> {
 	if (s.ok) return { ...s, data: f(s.data) };
 	return { ...s, data: s.data === null ? null : f(s.data) };
 }

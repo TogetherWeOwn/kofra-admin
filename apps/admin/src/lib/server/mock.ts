@@ -124,7 +124,7 @@ export function mockOpsSnapshot(now: number, hours: number): OpsSnapshot {
 	return parseOpsSnapshot(snapshot);
 }
 
-export function mockStatus(now: number): ServiceStatus {
+function mockStatus(now: number): ServiceStatus {
 	const minute = Math.floor(now / 60_000);
 	const cooling = noise(Math.floor(minute / 20)) < 0.35;
 	return parseStatus({

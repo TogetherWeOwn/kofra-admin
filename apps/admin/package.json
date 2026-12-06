@@ -7,13 +7,13 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"dev": "vite dev",
+		"dev": "vp dev",
 		"gen": "wrangler types",
-		"build": "wrangler types && vite build",
+		"build": "wrangler types && vp build",
 		"preview": "wrangler dev --port 4175",
 		"prepare": "svelte-kit sync || echo ''",
-		"check": "wrangler types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-		"test:unit": "vitest --run",
+		"typecheck": "wrangler types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"test": "vitest --run",
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
@@ -22,11 +22,11 @@
 		"@sveltejs/adapter-cloudflare": "^9.0.0",
 		"@sveltejs/kit": "^3.4.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
-		"@types/node": "^24",
+		"@types/node": "catalog:",
 		"svelte": "^5.58.0",
 		"svelte-check": "^4.7.8",
 		"typescript": "^6.0.3",
-		"vite": "^8.3.8",
+		"vite": "catalog:",
 		"vitest": "^5.1.1",
 		"wrangler": "^4.165.0"
 	}

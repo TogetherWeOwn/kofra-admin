@@ -1,0 +1,6 @@
+---
+description: Cloud agent setup
+alwaysApply: true
+---
+
+Install Node 24 and the Vite+ CLI, then run `vp i`. Run the app with `vp run dev` (mock data, no secrets needed). Before the e2e suite, run `vp exec --filter @kofra/admin playwright install --with-deps chromium`. See [00_development.md](../../docs/operations/00_development.md).

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Exported types are part of our contracts even before they have consumers.
+  "rules": { "types": "off", "nsTypes": "off" },
+  "workspaces": {
+    ".": {
+      "project": ["*.{js,mjs,cjs,ts,mts,cts}"],
+      "entry": [
+        // CodeRabbit loads its configuration by filename.
+        ".coderabbit.config.ts",
+        "scripts/*.ts",
+      ],
+    },
+    "apps/*": {
+      // Test helpers, and the CSP that only vite.config.ts imports, are not production entries.
+      "project": [
+        "src/**/*.{ts,svelte}!",
+        "!src/lib/server/{fixtures,testing}/**!",
+        "!src/lib/csp.ts!",
+      ],
+      // `cloudflare:workers` is a Workers runtime module, not an npm package.
+      "ignoreDependencies": ["cloudflare"],
+      // These files export helpers their spec files test directly.
+      "ignoreIssues": {
+        "src/lib/{noindex,rates}.ts": ["exports"],
+        "src/lib/server/{derive,mock}.ts": ["exports"],
+      },
+    },
+    "oxlint-plugin-kofra": {
+      "project": ["**/*.ts!", "!test/**!"],
+    },
+  },
+}

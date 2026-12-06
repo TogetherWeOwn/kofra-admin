@@ -15,13 +15,13 @@ import type {
 const HOUR = 3_600_000;
 
 /** Thresholds for the oldest waiting row of each stage (service levels §2.3, alert lane). */
-export const STAGE_LIMITS = {
+const STAGE_LIMITS = {
 	post: { warnMs: 1 * HOUR, critMs: 6 * HOUR, target: 'Oldest waiting ≤ 6 h' },
 	verify: { warnMs: 1 * HOUR, critMs: 12 * HOUR, target: 'Lag ≤ 1 h; alert at 12 h' },
 	release: { warnMs: 6 * HOUR, critMs: 24 * HOUR, target: 'Oldest waiting ≤ 24 h' }
 } as const;
 
-export const TONE_WORD: Record<Tone, string> = {
+const TONE_WORD: Record<Tone, string> = {
 	good: 'OK',
 	warning: 'Late',
 	critical: 'Over limit',
@@ -49,7 +49,7 @@ function clockHour(snap: OpsSnapshot): number {
  * a quiet spell `current` is an older, finished hour: it is then history and
  * nothing has happened this hour yet.
  */
-export function thisHour(snap: OpsSnapshot): UsageHour {
+function thisHour(snap: OpsSnapshot): UsageHour {
 	const nowHour = clockHour(snap);
 	const c = snap.counters.current;
 	return c.hour === nowHour
