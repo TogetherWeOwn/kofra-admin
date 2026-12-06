@@ -1,6 +1,19 @@
 # Contributing
 
-TODO(owner): DOC_CONTRIB_INTRO
+Kofra Admin is the owner's private operations dashboard for Kofra.
+
+Kofra Admin is built and maintained by a small team with a clear vision. We are much more bottlenecked by
+review capacity than by ideas or code. It takes more effort to review a PR than it does to create one in the
+vast majority of cases.
+
+So who should contribute? Maintainers fixing specific bugs in what the dashboard shows.
+
+Things we are explicitly NOT interested in (and we will auto close):
+
+- New features (vouched contributors have [an exception](#vouched-features))
+- Changes that widen or bypass the Access check
+- New chart, UI or data libraries
+- Writes to Kofra's storage service from the dashboard beyond acknowledgements
 
 ## The best way to help
 
@@ -36,7 +49,8 @@ A maintainer can ask you to open a PR that is not a bug fix. Link the request.
 <a id="vouched-features"></a>
 
 Vouched contributors in [.github/VOUCHED.td](.github/VOUCHED.td) can also open a small, focused
-feature PR without a request. Everything else on the list above is still closed: TODO(owner): DOC_NOT_INTERESTED_INLINE.
+feature PR without a request. Everything else on the list above is still closed: Access changes, new
+libraries, and writes to the storage service.
 
 You can have 3 of these feature PRs open. A fourth is closed. Get one merged or closed, then open it
 again. Bug fix PRs do not count.

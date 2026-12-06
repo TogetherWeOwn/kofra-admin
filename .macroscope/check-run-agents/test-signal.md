@@ -28,7 +28,12 @@ A new test earns permanent CI cost only when **both** hold:
 
 Flag and ask to delete, trim, fold, or move down a layer:
 
-- **Project edges**: TODO(owner): the failure modes unique to this project that a test must pin.
+- **Exotic edges**: rare encodings, races with harmless fallbacks, values the contract never sends.
+- **UI polish & copy**: labels, spacing, ordering, and chart styling.
+- **One-off fixes & tooling**: null guards, dev or CI scripts, mock-call mirrors.
+- **Bloat & duplication**: a new file for a single fix, or the same case repeated in a parser test and an e2e test.
+
+Leave `All clear` for tests of the Access check, stale and missing data handling, parsers against the storage service's fixtures, and the audit row.
 
 Leave `All clear` when nothing above applies.
 

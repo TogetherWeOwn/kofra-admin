@@ -4,7 +4,23 @@ Kofra Admin is the owner's private operations dashboard for Kofra: live operatio
 
 ## What makes Kofra Admin special?
 
-- TODO(owner): the project's ranked priorities, for example reliability first.
+The dashboard is how the owner sees whether Kofra is healthy, what it costs, and whether capacity stays ahead of demand. Here's what we can never compromise on, in order.
+
+### 1. Only the owner gets in
+
+Access guards every route and the Worker checks it again. No page, route or error leaks data to anyone else.
+
+### 2. The numbers are true
+
+A value is either fresh, marked stale, or shown as `–`. Never show a guess, a stale value as fresh, or a default as if it were measured.
+
+### 3. Problems are obvious
+
+Alerts, cost and capacity are readable at a glance. When capacity runs short of demand or cost runs ahead of plan, the dashboard says so first.
+
+### 4. Cheap and light
+
+It reads what Kofra already measures and adds no new paid service.
 
 ## A note from TODO(owner): owner first name
 
@@ -14,7 +30,7 @@ Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to ho
 
 The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here.
 
-TODO(owner): how the owner wants agents to work in this repo.
+Of note: Most Kofra Admin changes come from AI agents running in T3 Code on a shared machine that also runs other projects' dev servers and agents. Be careful with processes, ports and data that are not yours. When you find a problem, fix its cause instead of working around it, and write code the next agent can read and change safely.
 
 ## Terminology
 
@@ -32,7 +48,9 @@ The person using the dashboard is the owner; people changing the code are develo
 
 The most common defect in this repo is a change that works on the path you tested and is missing everywhere else. Before calling user-facing work done, walk this list and say which entries applied:
 
-- TODO(owner): every place a change must also land (docs, schema, clients).
+- **Data shapes.** A field read from Kofra goes in `apps/admin/src/lib/server/contract.ts` and its fixture, and live and mock data both pass through the same parser.
+- **Audit log.** Every owner action writes an audit row (time, Access email, action, target, result, request id).
+- **Both modes.** The change works with live data and with mock data in `vp run --filter @kofra/admin preview`.
 - **Docs.** Check whether the change makes existing guidance inaccurate. Follow [Documentation](#documentation).
 
 ## Dev servers and test data
@@ -49,7 +67,7 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, and
 - Before you push, run `vp run check:changed`. **Do not run repo-wide checks** (`vp check`, `vp run -r test`, `vp run -r typecheck`) unless asked—CI owns the full suite.
 - Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run typecheck`.
 - Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [15_testing.md](docs/internals/15_testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [15_testing.md](docs/internals/15_testing.md).
-- Give user-visible user-facing changes one integrated pass in a real client: `test-app` (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. TODO(owner): how to inspect the result and what to report.
+- Give user-visible user-facing changes one integrated pass in a real client: `test-app` (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Report the pages you walked, at which widths, and anything stale, missing or wrong.
 
 ## Pull requests
 
@@ -95,9 +113,9 @@ Read the matching doc before changing code in that area; code review enforces th
 
 ## Taste
 
-- TODO(owner): architectural taste: where complexity belongs.
+- Complexity belongs on the server. Pages render what the server read and derived; the browser never holds a token or talks to another origin.
 - Inferred types over annotations. `any` is the enemy.
 - Default to no comment. Write one only for a constraint, external quirk, or invariant the code can't show (1–4 lines max; reviewers enforce this).
-- TODO(owner): UI taste rules.
+- Dense and plain: tables, meters and SVG charts in the colours from `app.css`. No decorative motion, no new chart or UI library.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.

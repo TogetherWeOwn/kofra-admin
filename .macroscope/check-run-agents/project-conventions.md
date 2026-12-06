@@ -21,4 +21,8 @@ showToolCalls: true
 
 # Project conventions review
 
-TODO(owner): the conventions a reviewer agent must enforce, one bullet each.
+- Every route sits behind the Access check; no route is added ahead of the gate, and `DEV_AUTH=local` stays loopback only.
+- Data is read on the server only; no token, secret or other origin reaches the browser.
+- A failed read keeps the last good value and marks it stale; it never shows a default as a measured value.
+- Every owner action writes an audit row.
+- No host, Access setting, binding or secret is committed.
