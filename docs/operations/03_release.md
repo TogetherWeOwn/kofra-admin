@@ -4,13 +4,15 @@ How Kofra Admin ships. The whole flow lives in `.github/workflows/release.yml`; 
 
 ## Channels
 
-| Channel | Trigger                                        | What it produces                                                                                                           |
-| ------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| nightly | Scheduled (`8,38 * * * *`) or manual `nightly` | A prerelease tagged `vX.Y.Z-nightly.YYYYMMDD.N`, only when `main` is at least 6 hours and one commit past the last nightly |
-| stable  | Push a `vX.Y.Z` tag, or manual `stable`        | The latest nightly's exact commit, promoted. Stable never ships a commit nightly has not run                               |
-| preview | Manual only                                    | An untagged draft release for any branch, never published                                                                  |
+| Channel | Trigger | What it produces |
+| --- | --- | --- |
+| nightly | Scheduled (`17 9 * * *`) or manual `nightly` | A prerelease tagged `vX.Y.Z-nightly.YYYYMMDD.N`, only when `main` is at least 20 hours and one commit past the last nightly |
+| stable | Push a `vX.Y.Z` tag, or manual `stable` | The latest nightly's exact commit, promoted. Stable never ships a commit nightly has not run |
+| preview | Manual only | An untagged draft release for any branch, never published |
 
 Set the repository variable `PAUSE_NIGHTLY=true` to stop scheduled nightlies. Manual runs still work.
+
+Agents may start a release themselves (a manual `nightly`, `stable` or `preview` run of `release.yml`) whenever they are working toward a specific release; it needs no separate approval. The scheduled nightly keeps its `17 9 * * *` (UTC) schedule.
 
 ## How a version is decided
 
