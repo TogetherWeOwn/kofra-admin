@@ -22,7 +22,12 @@ Alert rules and firing state stay in the alert lane's database; this app reads t
 
 ## Deployment
 
-`apps/admin/wrangler.jsonc` holds no account-specific value. A deploy builds, then patches the build's generated Wrangler config with the host (custom domain), the Access settings and the bindings, which are kept outside this repository, and deploys that. Requirements: Cloudflare Access on the host, owner emails only; `workers_dev` and `preview_urls` off.
+`apps/admin/wrangler.jsonc` holds no account-specific value. `node scripts/deploy.ts staging|production` (run by `release.yml`) builds, then patches the build's generated Wrangler config with the host (custom domain), the Access settings and the bindings, and deploys that. The values live on the GitHub environment of the same name, never in this repository:
+
+- Variables: `ADMIN_WORKER` (Worker name), `ADMIN_HOST`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `DATA_SOURCE` and `OPS_DB_ID`; with `DATA_SOURCE=live` also `STORAGE_SERVICE`, `STORAGE_ADMIN_HOST` and `ALERTS_DB_ID`.
+- Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `ALLOWED_EMAILS`; with `DATA_SOURCE=live` also `ADMIN_READ_TOKEN`.
+
+The script stops before building and names any that are missing. `--dry-run` checks the patched config without uploading. Requirements: Cloudflare Access on the host, owner emails only; `workers_dev` and `preview_urls` off (the script forces both).
 
 ## Shared UI
 

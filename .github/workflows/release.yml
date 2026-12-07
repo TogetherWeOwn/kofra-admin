@@ -260,9 +260,6 @@ jobs:
     environment: staging
     permissions:
       contents: read
-      # Cloud deploys authenticate with OIDC federation instead of a stored key.
-      # Remove this if the deploy command uses a static token.
-      id-token: write
     env:
       RELEASE_SHA: ${{ needs.preflight.outputs.ref }}
       RELEASE_VERSION: ${{ needs.preflight.outputs.package_version }}
@@ -284,7 +281,23 @@ jobs:
         run: node .github/scripts/set-release-version.cjs "${{ needs.preflight.outputs.package_version }}"
 
       - name: Deploy to staging
-        run: 'echo "TODO(owner) REL_DEPLOY_STAGING_CMD" && exit 1'
+        # scripts/deploy.ts patches the build's Wrangler config with these and deploys
+        # it; the values live on this GitHub environment, never in the repository.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          ADMIN_READ_TOKEN: ${{ secrets.ADMIN_READ_TOKEN }}
+          ADMIN_WORKER: ${{ vars.ADMIN_WORKER }}
+          ADMIN_HOST: ${{ vars.ADMIN_HOST }}
+          ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+          DATA_SOURCE: ${{ vars.DATA_SOURCE }}
+          OPS_DB_ID: ${{ vars.OPS_DB_ID }}
+          ALERTS_DB_ID: ${{ vars.ALERTS_DB_ID }}
+          STORAGE_SERVICE: ${{ vars.STORAGE_SERVICE }}
+          STORAGE_ADMIN_HOST: ${{ vars.STORAGE_ADMIN_HOST }}
+        run: node scripts/deploy.ts staging
 
   # A stable release deploys the exact commit of the latest published nightly (see
   # resolve_commit), so production never runs a commit that did not run on staging.
@@ -299,9 +312,6 @@ jobs:
     environment: production
     permissions:
       contents: read
-      # Cloud deploys authenticate with OIDC federation instead of a stored key.
-      # Remove this if the deploy command uses a static token.
-      id-token: write
     env:
       RELEASE_SHA: ${{ needs.preflight.outputs.ref }}
       RELEASE_VERSION: ${{ needs.preflight.outputs.package_version }}
@@ -323,7 +333,23 @@ jobs:
         run: node .github/scripts/set-release-version.cjs "${{ needs.preflight.outputs.package_version }}"
 
       - name: Deploy to production
-        run: 'echo "TODO(owner) REL_DEPLOY_PRODUCTION_CMD" && exit 1'
+        # scripts/deploy.ts patches the build's Wrangler config with these and deploys
+        # it; the values live on this GitHub environment, never in the repository.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          ADMIN_READ_TOKEN: ${{ secrets.ADMIN_READ_TOKEN }}
+          ADMIN_WORKER: ${{ vars.ADMIN_WORKER }}
+          ADMIN_HOST: ${{ vars.ADMIN_HOST }}
+          ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+          DATA_SOURCE: ${{ vars.DATA_SOURCE }}
+          OPS_DB_ID: ${{ vars.OPS_DB_ID }}
+          ALERTS_DB_ID: ${{ vars.ALERTS_DB_ID }}
+          STORAGE_SERVICE: ${{ vars.STORAGE_SERVICE }}
+          STORAGE_ADMIN_HOST: ${{ vars.STORAGE_ADMIN_HOST }}
+        run: node scripts/deploy.ts production
 
   # Tags and publishes the release record last, after the deploy it describes.
   # A service has no assets; the release is the tag and its notes.
