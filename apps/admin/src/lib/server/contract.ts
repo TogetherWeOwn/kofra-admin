@@ -153,7 +153,7 @@ export interface CostDay {
 	by_product: Partial<Record<CostProduct, number>>;
 }
 
-export const COST_PRODUCTS = ['workers', 'r2', 'd1', 'queues', 'other'] as const;
+const COST_PRODUCTS = ['workers', 'r2', 'd1', 'queues', 'other'] as const;
 export type CostProduct = (typeof COST_PRODUCTS)[number];
 
 export interface CostLine {

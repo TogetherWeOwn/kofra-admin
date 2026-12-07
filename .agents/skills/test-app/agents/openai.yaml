@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kofra Admin Testing"
+  short_description: "Run Kofra Admin locally and check a change in a browser"
+  default_prompt: "Use $test-app to verify the affected flow in a real run of Kofra Admin."

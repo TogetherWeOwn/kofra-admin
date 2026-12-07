@@ -23,7 +23,7 @@ export interface AlertsSource {
 }
 
 /** Most rows one read returns; the alert table holds one row per key. */
-export const ALERT_LIMIT = 200;
+const ALERT_LIMIT = 200;
 
 /** Reads the alert lane's `alerts` table: one indexed-size table, bounded read. */
 export function createD1AlertsSource(db: SqlDb): AlertsSource {
@@ -90,7 +90,7 @@ export interface AuditContext {
 }
 
 /** The operator database's tables. Applied once per isolate; additive only. */
-export const OPS_SCHEMA = [
+const OPS_SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS alert_ack (
 		alert_key TEXT NOT NULL,
 		run_since INTEGER NOT NULL,

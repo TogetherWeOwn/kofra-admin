@@ -8,7 +8,7 @@ export interface Sample {
 }
 
 /** Shortest window that gives a rate, and the longest kept. */
-export const MIN_WINDOW_MS = 20_000;
+const MIN_WINDOW_MS = 20_000;
 export const MAX_WINDOW_MS = 5 * 60_000;
 
 /** Adds a sample (ignoring repeats and clock steps back) and drops old ones. */
