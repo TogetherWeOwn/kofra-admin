@@ -16,18 +16,23 @@ function replaceOnce(source, pattern, replacement, what) {
 }
 
 function replaceTopLevelJsonVersion(source, version) {
-  const tokens = /("version"\s*:\s*")(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*"|[{}[\]]/g;
+  const tokens = /("(?:\\.|[^"\\])*")(?:(\s*:\s*)("(?:\\.|[^"\\])*")?)?|[{}[\]]/g;
+  const currentVersions = [];
   let depth = 0;
-  let replaced = 0;
-  const next = source.replace(tokens, (token, versionKey) => {
+  const next = source.replace(tokens, (token, key, colon, stringValue) => {
     if (token === "{" || token === "[") depth += 1;
     if (token === "}" || token === "]") depth -= 1;
-    if (!versionKey || depth !== 1) return token;
-    replaced += 1;
-    return `${versionKey}${version}"`;
+    if (!colon || depth !== 1 || JSON.parse(key) !== "version") return token;
+    currentVersions.push(stringValue);
+    return `${key}${colon}"${version}"`;
   });
-  if (replaced !== 1) {
-    throw new Error(`Expected exactly one top-level version in the manifest, found ${replaced}`);
+  if (currentVersions.length !== 1) {
+    throw new Error(
+      `Expected exactly one top-level version in the manifest, found ${currentVersions.length}`,
+    );
+  }
+  if (currentVersions[0] === undefined) {
+    throw new Error("Expected the top-level version in the manifest to be a string");
   }
   return next;
 }
