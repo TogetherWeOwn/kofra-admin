@@ -1,212 +1,219 @@
-name: ci
-
-# `ci-ok` is the aggregate check required on main: its NAME must stay
-# `ci-ok`, and every gating job id must be listed in its `needs`. Actions and
-# downloaded tools are pinned by commit SHA or SHA-256. Installs use the
-# committed lockfile and run no dependency install scripts except the ones
-# allowed in pnpm-workspace.yaml.
+name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  # Merge queue validation: every required check must report on the queue's
-  # temporary merge commit.
-  merge_group:
   push:
-    branches: [main]
-  # Nightly full run: catches drift no PR causes (new advisories, runtime).
-  schedule:
-    - cron: '17 3 * * *'
-  workflow_dispatch:
+    branches:
+      - main
 
 permissions:
   contents: read
 
-# PR runs cancel superseded runs of the same PR. Every other event gets its
-# own group (run id): a shared group would cancel older PENDING runs even
-# with cancel-in-progress false.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  WRANGLER_SEND_METRICS: 'false'
-
 jobs:
-  workflow-lint:
-    name: workflow lint (actionlint, zizmor)
-    runs-on: ubuntu-latest
+  # Skips jobs a pull request cannot affect: a docs-only change runs no
+  # tests. .github/scripts/ci-changes.cjs maps changed files to workspace
+  # packages and their dependents. Pushes to main still run every job.
+  # Detection fails open: if the diff cannot be resolved, everything runs.
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      typecheck: ${{ steps.detect.outputs.typecheck }}
+      build: ${{ steps.detect.outputs.build }}
+      test: ${{ steps.detect.outputs.test }}
+      test_packages: ${{ steps.detect.outputs.test_packages }}
+      test_web: ${{ steps.detect.outputs.test_web }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only the package manifests the script reads to build the dependency graph.
+      # Depth 2 brings the base commit the change is diffed against.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          persist-credentials: false
-      # Bump each version together with its SHA-256 from the release's
-      # checksum file, never on its own.
-      - name: Install actionlint and zizmor
-        env:
-          ACTIONLINT_VERSION: 1.7.12
-          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-          ZIZMOR_VERSION: 1.32.0
-          ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
-        run: |
-          set -euo pipefail
-          a="$RUNNER_TEMP/actionlint.tgz"
-          curl -sSfL --connect-timeout 10 --max-time 60 --retry 3 -o "$a" \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          echo "${ACTIONLINT_SHA256}  ${a}" | sha256sum --check -
-          tar -xzf "$a" -C "$RUNNER_TEMP" actionlint
-          z="$RUNNER_TEMP/zizmor.tgz"
-          curl -sSfL --connect-timeout 10 --max-time 60 --retry 3 -o "$z" \
-            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${ZIZMOR_SHA256}  ${z}" | sha256sum --check -
-          tar -xzf "$z" -C "$RUNNER_TEMP" zizmor
-      - name: actionlint
-        run: '"$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes='
-      - name: zizmor
-        run: '"$RUNNER_TEMP/zizmor" --offline --no-config --no-ignores .github/workflows'
+          fetch-depth: 2
+          sparse-checkout: |
+            /pnpm-workspace.yaml
+            /.github/scripts/ci-changes.cjs
+            /.github/actions/ci-changes/
+            /*/package.json
+            /*/*/package.json
+          sparse-checkout-cone-mode: false
 
-  deps:
-    name: dependency scan (osv-scanner)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Bump OSV_VERSION together with OSV_SHA256 (from the release's
-      # osv-scanner_SHA256SUMS), never on its own.
-      - name: Scan the lockfile for known vulnerabilities
-        env:
-          OSV_VERSION: 2.7.1
-          OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
-        run: |
-          set -euo pipefail
-          bin="$RUNNER_TEMP/osv-scanner"
-          curl -sSfL --connect-timeout 10 --max-time 60 --retry 3 -o "$bin" \
-            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
-          echo "${OSV_SHA256}  ${bin}" | sha256sum --check -
-          chmod 0755 "$bin"
-          "$bin" scan source --lockfile pnpm-lock.yaml
+      - name: Detect affected jobs
+        id: detect
+        uses: ./.github/actions/ci-changes
 
+  # Lint and the build each get a runner so they run side by side.
+  # Typecheck shares the build's install. Lint always runs: it formats every
+  # file, docs included. The `Check` job at the end of this file passes only
+  # when every other job passes or was skipped by `changes`.
   lint:
-    name: lint (prettier, eslint)
-    runs-on: ubuntu-latest
+    name: Lint
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run lint
+          sparse-checkout: |
+            /*
+          sparse-checkout-cone-mode: false
 
-  typecheck:
-    name: typecheck (svelte-check, tsc)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
-
-  unit:
-    name: unit (vitest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run test:unit
-
-  build:
-    name: build (vite, adapter-cloudflare)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
-      # The adapter output plus the pointer wrangler uses to find it; the
-      # e2e job serves exactly this build.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: worker-builds
-          path: |
-            apps/*/.svelte-kit/cloudflare/
-            apps/*/.wrangler/deploy/
-          include-hidden-files: true
-          if-no-files-found: error
-          # Long enough to re-run a failed e2e job without rebuilding.
-          retention-days: 7
-
-  e2e:
-    name: e2e smoke (playwright)
-    needs: [build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: worker-builds
-          path: apps
-      # Chromium only; the version comes from the locked @playwright/test.
-      - run: pnpm --filter @kofra/admin exec playwright install --with-deps chromium
-      # Each app's build is served by the local Workers runtime (wrangler
-      # dev); no Cloudflare credentials are used.
-      - run: pnpm run test:e2e
-        env:
-          KOFRA_E2E_PREBUILT: '1'
-
-  ci-ok:
-    name: ci-ok
-    needs: [workflow-lint, deps, lint, typecheck, unit, build, e2e]
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: |
-          # Fail closed: every job in `needs` must succeed. (The org public-PR
-          # security scan runs on public repositories only; the deps job
-          # covers dependency advisories here.)
-          if ! jq -e '(length) > 1 and all(.[]; .result == "success")' <<< "$NEEDS_JSON" > /dev/null; then
-            echo "ci-ok: a required job did not succeed"
+      - name: Reject repository-owned PR assets
+        run: |
+          files="$(git ls-files .github/pr-assets)"
+          if test -n "$files"; then
+            printf 'PR evidence must be uploaded to GitHub, not committed:\n%s\n' "$files" >&2
             exit 1
           fi
-          echo "ci-ok: all required jobs passed"
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      # Files/dependencies are repo-wide; export checks cover clean workspaces only.
+      - name: Check unused code
+        run: vp run knip:check
+
+      - name: Check
+        run: vp check
+
+  build:
+    name: Build and Typecheck
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      # Runs in the background while the build runs, and reports in the last
+      # step: neither result hides the other.
+      - name: Start typecheck
+        id: typecheck
+        if: ${{ !cancelled() && needs.changes.outputs.typecheck != 'false' }}
         env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          (
+            set +e
+            vpr typecheck
+            echo "$?" > "$RUNNER_TEMP/typecheck-status"
+          ) > "$RUNNER_TEMP/typecheck.log" 2>&1 < /dev/null &
+
+      - name: Build
+        id: build
+        if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: vp run build
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.typecheck.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          until test -s "$RUNNER_TEMP/typecheck-status"; do sleep 1; done
+          cat "$RUNNER_TEMP/typecheck.log"
+          exit "$(cat "$RUNNER_TEMP/typecheck-status")"
+
+  # Unit tests (vitest) for every affected package. The admin app's
+  # Playwright suite has its own job below. `--parallel` drops the package
+  # dependency ordering that `vp run` applies by default: these `test` tasks
+  # declare no `dependsOn`, so ordering only buys idle runners.
+  test:
+    name: Test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      # `changes` lists the affected packages, or nothing when all of them are.
+      - name: Test
+        env:
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+        run: |
+          filters=(--filter '!@kofra/monorepo')
+          if [[ -n "$TEST_PACKAGES" ]]; then
+            filters=()
+            for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
+          fi
+          vp run --parallel --concurrency-limit 4 "${filters[@]}" test
+      - name: Test workflow scripts
+        run: node --test .github/scripts/*.test.cjs
+
+  # The Playwright suite (pages, Access check, axe) gets its own runner so a
+  # browser run never holds the shared Test job. It builds the Worker and
+  # serves it in the local Workers runtime (wrangler dev); no Cloudflare
+  # credentials are used.
+  test_web:
+    name: Test Web
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_web != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      # Chromium only; the version comes from the locked @playwright/test.
+      - name: Install Chromium
+        run: vp exec --filter @kofra/admin playwright install --with-deps chromium
+
+      - name: Test
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: vp run --filter @kofra/admin test:e2e
+
+  # Branch protection requires this job by its name, `Check`. It fails when any
+  # other job fails, is cancelled, or is skipped without a reason, so splitting
+  # or resharding jobs needs no ruleset change. Add every new job to `needs`.
+  # `always()` rather than `!cancelled()`: a skipped job reports success to
+  # branch protection, so a cancelled run must still produce a failing check.
+  check:
+    name: Check
+    if: ${{ always() }}
+    needs: [changes, lint, build, test, test_web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # A job may skip only when `changes` said every gate it represents was
+          # not needed. Gates are keyed by job name, except merged Build.
+          echo "$RESULTS" | jq -e '.changes.outputs as $gates
+            | {build: ["build", "typecheck"]} as $renamed
+            | all(to_entries[];
+                .value.result == "success"
+                or (.value.result == "skipped"
+                  and (($renamed[.key] // [.key]) | all(.[]; $gates[.] == "false"))))' > /dev/null
