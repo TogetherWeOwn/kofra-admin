@@ -14,8 +14,8 @@ catalog:
   "@effect/vitest": 4.2.0
   "@types/node": 24.12.4
   effect: 4.2.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
 
 overrides:
   # vp test supplies vitest; a second copy breaks @effect/vitest in the oxlint plugin tests.
