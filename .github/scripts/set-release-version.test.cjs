@@ -75,12 +75,19 @@ test("rejects an invalid version and a manifest without exactly one version", ()
     "{}\n",
     '{\n\t"config": {\n\t\t"version": "1.2.3"\n\t}\n}\n',
     '{\n\t"version": "1.2.3",\n\t"version": "1.2.4"\n}\n',
+    '{"version":"1.0.0","version":null}',
+    '{"version":{"version":"1.0.0"},"version":"1.0.0"}',
+    '{"version":"1.0.0","ver\\u0073ion":"2.0.0"}',
   ]) {
     assert.throws(
       () => setReleaseVersion(source, "1.0.0", { kind: "package-json" }),
       /exactly one/,
     );
   }
+  assert.throws(
+    () => setReleaseVersion('{"version":null}', "1.0.0", { kind: "package-json" }),
+    /to be a string/,
+  );
   assert.throws(
     () => setReleaseVersion("[package]\nname = 'x'\n", "1.0.0", { kind: "cargo-toml" }),
     /Expected a version/,
