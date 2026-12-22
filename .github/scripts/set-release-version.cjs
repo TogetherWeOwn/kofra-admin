@@ -15,6 +15,23 @@ function replaceOnce(source, pattern, replacement, what) {
   return source.replace(pattern, replacement);
 }
 
+function replaceTopLevelJsonVersion(source, version) {
+  const tokens = /("version"\s*:\s*")(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*"|[{}[\]]/g;
+  let depth = 0;
+  let replaced = 0;
+  const next = source.replace(tokens, (token, versionKey) => {
+    if (token === "{" || token === "[") depth += 1;
+    if (token === "}" || token === "]") depth -= 1;
+    if (!versionKey || depth !== 1) return token;
+    replaced += 1;
+    return `${versionKey}${version}"`;
+  });
+  if (replaced !== 1) {
+    throw new Error(`Expected exactly one top-level version in the manifest, found ${replaced}`);
+  }
+  return next;
+}
+
 // Replaces the first `version = "..."` line below a TOML table header.
 function replaceTomlVersion(source, tables, version) {
   const lines = source.split("\n");
@@ -39,13 +56,7 @@ function replaceLockVersion(source, name, version) {
 }
 
 const REWRITERS = {
-  "package-json": (source, version) =>
-    replaceOnce(
-      source,
-      /^( {2}"version": ")[^"]*(",?)$/gm,
-      `$1${version}$2`,
-      "top-level version in the manifest",
-    ),
+  "package-json": replaceTopLevelJsonVersion,
   "cargo-toml": (source, version) =>
     replaceTomlVersion(source, ["[package]", "[workspace.package]"], version),
   pyproject: (source, version) => replaceTomlVersion(source, ["[project]"], version),
