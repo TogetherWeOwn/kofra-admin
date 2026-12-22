@@ -1,13 +1,34 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
-const { setReleaseVersion } = require("./set-release-version.cjs");
+const { RELEASE_VERSION_FILES, setReleaseVersion } = require("./set-release-version.cjs");
 
-test("rewrites only the top-level version of a package.json", () => {
-  const source =
-    '{\n  "name": "app",\n  "version": "1.2.3",\n  "dependencies": {\n    "version": "9.9.9"\n  }\n}\n';
-  const next = setReleaseVersion(source, "1.3.0", { kind: "package-json" });
-  assert.equal(next, source.replace('"1.2.3"', '"1.3.0"'));
+test("rewrites only the version in every release manifest of this repository", () => {
+  const manifests = RELEASE_VERSION_FILES.filter((entry) => entry.kind === "package-json");
+  assert.notEqual(manifests.length, 0);
+  for (const entry of manifests) {
+    const source = fs.readFileSync(path.resolve(__dirname, "../..", entry.path), "utf8");
+    const current = `"version": "${JSON.parse(source).version}"`;
+    const next = setReleaseVersion(source, "98.7.6-nightly.1", entry);
+    assert.equal(next, source.replace(current, '"version": "98.7.6-nightly.1"'), entry.path);
+  }
 });
+
+for (const [name, indent] of [
+  ["tab", "\t"],
+  ["two-space", "  "],
+  ["four-space", "    "],
+]) {
+  test(`rewrites only the top-level version of a ${name} package.json`, () => {
+    const manifest = (version) =>
+      `{\n${indent}"config": {\n${indent}${indent}"version": "9.9.9"\n${indent}},\n${indent}"version": "${version}"\n}\n`;
+    assert.equal(
+      setReleaseVersion(manifest("1.2.3"), "1.3.0", { kind: "package-json" }),
+      manifest("1.3.0"),
+    );
+  });
+}
 
 test("rewrites the [package] version of a Cargo.toml and leaves dependencies alone", () => {
   const source =
@@ -50,7 +71,23 @@ test("rejects an invalid version and a manifest without exactly one version", ()
     () => setReleaseVersion("{}", "latest", { kind: "package-json" }),
     /Invalid release version/,
   );
-  assert.throws(() => setReleaseVersion("{}\n", "1.0.0", { kind: "package-json" }), /exactly one/);
+  for (const source of [
+    "{}\n",
+    '{\n\t"config": {\n\t\t"version": "1.2.3"\n\t}\n}\n',
+    '{\n\t"version": "1.2.3",\n\t"version": "1.2.4"\n}\n',
+    '{"version":"1.0.0","version":null}',
+    '{"version":{"version":"1.0.0"},"version":"1.0.0"}',
+    '{"version":"1.0.0","ver\\u0073ion":"2.0.0"}',
+  ]) {
+    assert.throws(
+      () => setReleaseVersion(source, "1.0.0", { kind: "package-json" }),
+      /exactly one/,
+    );
+  }
+  assert.throws(
+    () => setReleaseVersion('{"version":null}', "1.0.0", { kind: "package-json" }),
+    /to be a string/,
+  );
   assert.throws(
     () => setReleaseVersion("[package]\nname = 'x'\n", "1.0.0", { kind: "cargo-toml" }),
     /Expected a version/,
